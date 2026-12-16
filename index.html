@@ -744,6 +744,7 @@ function viewPf(id){
   openSheet(`<div class="dpreview"><div class="paper">${docHTML(p)}</div></div>
   ${pay?`<div class="card" style="margin-bottom:12px"><h3>حالة السداد: <span class="${pay.cls}">${pay.label}</span></h3>${pay.rows.map(({t,rem})=>`<div class="kv"><span>${CUR[t.cur].n} <span class="num">${esc(t.no)}</span></span><b>${money(t.amt-rem,t.cur)} من ${money(t.amt,t.cur)}</b></div>${rem>0&&seeAll()?`<button class="btn ghost" style="width:100%;margin:8px 0" data-act="recvfor:${esc(t.id)}">تسجيل قبض بال${CUR[t.cur].n}</button>`:''}`).join('')}</div>`:''}
   <div class="actions" style="flex-wrap:wrap"><button class="btn brass" data-act="printPf:${esc(id)}">طباعة ${k.n}</button>${p.status==='invoiced'?`<button class="btn ghost" data-act="printFinal:${esc(id)}">طباعة كفاتورة بيع</button>`:`<button class="btn ghost" data-act="pf:${esc(id)}">تعديل</button>`}</div>
+  ${advBlock(p)}
   ${seeAll()&&p.status!=='invoiced'?`<div class="actions"><button class="btn" data-act="convert:${esc(id)}">${p.kind==='quote'?'اعتماد العرض وتحويله إلى بيع':'تحويل إلى فاتورة بيع'}</button></div><p class="note">يسجّل التحويل مبلغ المستند على حساب العميل (مدين) بكل عملة على حدة.</p>`:''}
   <div class="actions"><button class="btn ghost" data-act="close">إغلاق</button></div>`);
 }
@@ -916,7 +917,7 @@ function txDetail(id){
   rows.push(['سجّلها',esc(staffName(t.by))]);
   if(t.status==='void')rows.push(['الحالة',`<span class="out">ملغي بواسطة ${esc(staffName(t.voidBy))}</span>`]);
   openSheet(`<h2>${TYPES[t.type].n}</h2><div class="amount-big ${t.status==='void'?'void':''}">${money(t.amt,t.cur)}</div>${rows.map(([a,b])=>`<div class="kv"><span>${a}</span><b>${b}</b></div>`).join('')}${extra}
-  <div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close">إغلاق</button><button class="btn brass" data-act="printTx:${esc(id)}">طباعة</button>${seeAll()&&t.status!=='void'?`<button class="btn danger" data-act="void:${esc(id)}">إلغاء السند</button>`:''}</div>`);
+  <div class="actions" style="margin-top:14px"><button class="btn ghost" data-act="close">إغلاق</button><button class="btn brass" data-act="printTx:${esc(id)}">طباعة</button>${seeAll()&&can('txns','e')&&t.status!=='void'?`<button class="btn danger" data-act="void:${esc(id)}">إلغاء السند</button>`:''}</div>`);
 }
 async function linkInv(tid){
   const t=state.txns.find(x=>x.id===tid),inv=sheet().querySelector('#lk-inv');if(!t||!inv)return;
@@ -1538,6 +1539,78 @@ function purchaseHTML(t){
   <table><tr><th>البيان</th><th>المبلغ</th></tr><tr><td>${esc(t.note||'مشتريات')}</td><td class="n">${money(t.amt,t.cur)}</td></tr></table>
   <div class="vbox"><span>الإجمالي</span><b>${money(t.amt,t.cur)}</b></div><div class="vrow"><span>المبلغ كتابةً</span><b>${esc(tafqeet(t.amt,t.cur))}</b></div>
   <div class="psign"><div class="sig"><i></i><b>${esc(c.signer)}</b><div>${esc(c.signerTitle)}</div></div><div class="stamp">الختم</div></div>`;
+}
+
+/* ---------- مصفوفة الصلاحيات ---------- */
+const PMODS=[['txns','السندات والحركات'],['invoices','الفواتير والعروض'],['parties','العملاء والموردون'],['items','الأصناف'],['accounts','الحسابات (خزينة ومصارف)']];
+const PACTS=[['v','عرض'],['a','إضافة'],['e','تعديل'],['d','حذف']];
+function permDefault(r,m,a){if(r==='supervisor')return a!=='d';return ((m==='txns'||m==='invoices'||m==='parties')&&(a==='v'||a==='a'))||((m==='items'||m==='accounts')&&a==='v')}
+function permVal(r,m,a){const p=state.settings.find(x=>x.id==='perms'),v=p&&p[r]&&p[r][m]&&p[r][m][a];return typeof v==='boolean'?v:permDefault(r,m,a)}
+function can(m,a){const r=R();if(!r)return false;if(r==='manager')return true;return permVal(r,m,a)}
+function permOK(act){
+  const i=act.indexOf(':'),k=i<0?act:act.slice(0,i),arg=i<0?'':act.slice(i+1);
+  if(k==='pf')return can('invoices','a');
+  if(k==='party')return can('parties','a');
+  if(k==='item')return can('items','a');
+  if(k==='exp'||k==='dep')return can('txns','a');
+  if(k==='form')return arg==='account'?can('accounts','a'):can('txns','a');
+  if(k==='tab'){const M={txns:'txns',invoices:'invoices',parties:'parties',items:'items',accounts:'accounts',reports:'txns'}[arg];return M?can(M,'v'):true}
+  if(k==='rep'||k==='pick')return can('txns','v');
+  return true;
+}
+const _md=menuDef;
+menuDef=function(){
+  const g=_md();
+  if(isMgr()){const a=g.find(x=>x.l==='الإدارة');if(a)a.i.splice(a.i.length-1,0,['الصلاحيات','tab:perms'])}
+  return g.map(x=>({l:x.l,i:x.i.filter(([l,a])=>permOK(a))})).filter(x=>x.i.length);
+};
+const _ta=tabAllowed;
+tabAllowed=function(k){
+  if(k==='perms')return isMgr();
+  if(!_ta(k))return false;
+  const M={txns:'txns',invoices:'invoices',parties:'parties',items:'items',accounts:'accounts',reports:'txns'}[k];
+  return M?can(M,'v'):true;
+};
+V.perms={top(){return '<div class="sec-head"><h2>الصلاحيات</h2></div>'},body(){
+  return `<p class="note" style="margin-bottom:10px">المدير يملك كل الصلاحيات دائمًا. الموظف لا يرى إلا ما سجّله بنفسه مهما كانت الصلاحية. تُطبَّق هذه الصلاحيات في قاعدة البيانات نفسها، فلا يمكن تجاوزها من الواجهة. المرتبات والموظفون وأسعار الصرف وبيانات الشركة للمدير فقط.</p>`+
+  ['supervisor','employee'].map(r=>`<div class="panel" style="margin-bottom:12px"><h3>${ROLES[r]}</h3><div class="tbl"><table><tr><th>القسم</th>${PACTS.map(([a,l])=>`<th>${l}</th>`).join('')}</tr>${PMODS.map(([m,l])=>`<tr><td>${l}</td>${PACTS.map(([a])=>`<td style="text-align:center"><input type="checkbox" style="width:20px;height:20px" data-perm="${r}:${m}:${a}" ${permVal(r,m,a)?'checked':''}></td>`).join('')}</tr>`).join('')}</table></div></div>`).join('')+
+  `<div class="actions"><button class="btn" data-act="savePerms">حفظ الصلاحيات</button><button class="btn ghost" data-act="resetPerms">استرجاع الافتراضي</button></div><p class="note" style="margin-top:8px">ملاحظة: إيقاف «عرض السندات» عن المشرف يجعل الأرصدة واللوحة والتقارير عنده فارغة.</p>`;
+}};
+ACT.savePerms=async()=>{
+  const o={supervisor:{},employee:{}};
+  document.querySelectorAll('[data-perm]').forEach(c=>{const[r,m,a]=c.dataset.perm.split(':');(o[r][m]=o[r][m]||{})[a]=c.checked});
+  try{await state.db.doc('settings/perms').set(o);toast('تم حفظ الصلاحيات')}catch(e){toast('تعذر الحفظ. تأكد من تشغيل ملف الصلاحيات في قاعدة البيانات.')}
+};
+ACT.resetPerms=async()=>{try{await state.db.doc('settings/perms').set({});toast('تم استرجاع الافتراضي')}catch(e){toast('تعذر التنفيذ')}};
+
+/* ---------- تحويل الفاتورة مع دفعة مقدمة ---------- */
+function advBlock(p){
+  if(!seeAll()||p.status==='invoiced')return '';
+  const tot=pfTotals(p),cs=Object.keys(CUR).filter(c=>tot[c]>0);
+  return `<div class="card" style="margin-bottom:12px"><h3>دفعة مقدمة عند التحويل (اختياري)</h3><p class="note">إن استلمت مبلغًا الآن، اكتبه فيُسجَّل سند قبض مرتبطًا بالفاتورة تلقائيًا.</p>${cs.map(c=>`<div class="grid2">${fld('adv-'+c,`المبلغ (${CUR[c].n})`,`<input id="adv-${c}" inputmode="decimal" placeholder="0">`)}${fld('advacc-'+c,'يدخل إلى',`<select id="advacc-${c}">${accOpts(c)}</select>`)}</div>`).join('')}</div>`;
+}
+async function convertPf(id){
+  const p=state.proformas.find(x=>x.id===id);if(!p||p.status==='invoiced')return;
+  const tot=pfTotals(p),adv={};
+  for(const c of Object.keys(CUR)){
+    if(!(tot[c]>0))continue;const v=toMilli(gv('adv-'+c));if(!(v>0))continue;
+    if(v>tot[c])return toast(`الدفعة المقدمة (${CUR[c].n}) أكبر من قيمة الفاتورة`);
+    const acc=gv('advacc-'+c);if(!acc)return toast(`اختر حساب الاستلام (${CUR[c].n})`);
+    adv[c]={v,acc};
+  }
+  const b=sheet().querySelector('[data-act^="convert:"]');
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent=Object.keys(adv).length?'اضغط مرة أخرى لتأكيد البيع وتسجيل الدفعة':'اضغط مرة أخرى لتأكيد تسجيل البيع';return}
+  b.disabled=true;const ids=[];
+  try{
+    for(const c of Object.keys(CUR)){
+      if(!(tot[c]>0))continue;const seq=await nextNo('sale'),tid=uid8();
+      await state.db.doc('txns/'+tid).set({type:'sale',cur:c,amt:tot[c],date:today(),partyId:p.partyId,note:KIND[p.kind||'proforma'].n+' '+p.no,proformaId:p.id,by:state.uid,at:Date.now(),status:'ok',seq,no:TYPES.sale.p+'-'+String(seq).padStart(4,'0')});
+      ids.push(tid);
+      if(adv[c]){const rs=await nextNo('receipt');await state.db.doc('txns/'+uid8()).set({type:'receipt',purpose:'settle',cur:c,amt:adv[c].v,date:today(),partyId:p.partyId,accountId:adv[c].acc,invoiceId:tid,note:'دفعة مقدمة '+p.no,by:state.uid,at:Date.now(),status:'ok',seq:rs,no:TYPES.receipt.p+'-'+String(rs).padStart(4,'0')})}
+    }
+    await state.db.doc('proformas/'+id).update({status:'invoiced',txnIds:ids,invoicedAt:Date.now()});
+    closeSheet();toast(Object.keys(adv).length?'تم تسجيل البيع والدفعة المقدمة':'تم تسجيل البيع على حساب العميل');
+  }catch(e){b.disabled=false;toast('تعذر التحويل')}
 }
 
 </script>

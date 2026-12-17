@@ -1685,7 +1685,7 @@ async function pdfLines(buf){
     const tc=await(await pdf.getPage(p)).getTextContent();
     const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],w:i.width||0,y:i.transform[5]}));
     its.sort((a,b)=>b.y-a.y||a.x-b.x);let cur=null;
-    for(const it of its){if(cur&&Math.abs(cur.y-it.y)<=3)cur.c.push(it);else{cur={y:it.y,c:[it]};lines.push(cur)}}
+    for(const it of its){if(cur&&Math.abs(cur.y-it.y)<=3)cur.c.push(it);else{cur={y:it.y,pg:p,c:[it]};lines.push(cur)}}
   }
   lines.forEach(l=>{
     l.c.sort((a,b)=>a.x-b.x);const m=[];
@@ -1694,7 +1694,7 @@ async function pdfLines(buf){
   });
   return lines;
 }
-const AR_W='في|من|على|الى|إلى|عن|رسوم|طلب|فتح|حساب|الحساب|تحويل|ايداع|إيداع|سحب|رصيد|مبلغ|بدل|دفع|شيك|عمولة|حوالة|قيمة|فاتورة|صك|نقدي|نقد|الدمغة|الجارية|الحسابات|مصرف|بنك|رسم|خدمات';
+const AR_W='مدين|دائن|ادئن|الرصيد|الوصف|التاريخ|البيان|الاجمالي|الإجمالي|الصافي|في|من|على|الى|إلى|عن|رسوم|طلب|فتح|حساب|الحساب|تحويل|ايداع|إيداع|سحب|رصيد|مبلغ|بدل|دفع|شيك|عمولة|حوالة|قيمة|فاتورة|صك|نقدي|نقد|الدمغة|الجارية|الحسابات|مصرف|بنك|رسم|خدمات';
 const AR_RE=new RegExp('^('+AR_W+')$');
 const arScore=s=>{let sc=0;for(const w of s.split(/\s+/)){if(!w)continue;if(/^ال./.test(w))sc+=2;if(/.لا$/.test(w))sc-=2;if(/^[ةىءؤئ]/.test(w))sc-=3;if(/[ةى]$/.test(w))sc+=1;if(AR_RE.test(w))sc+=3;if(AR_RE.test([...w].reverse().join('')))sc-=3}return sc};
 function fixCell(s){
@@ -1705,30 +1705,42 @@ function fixCell(s){
   if(sb>sa)return b;if(sa>sb)return a;
   return /[\uFB50-\uFEFF]/.test(s)?b:a;
 }
+const roleOf=s=>{const t=s.replace(/\s/g,''),r=[...t].reverse().join('');const f=ROLE_RE.find(([k,re])=>re.test(t)||re.test(r));return f?f[0]:undefined};
 const ROLE_RE=[['out',/مدين|debit|سحب|withdraw|صرف|خصم/i],['in',/دائن|ادئن|دائن|credit|ايداع|إيداع|deposit|قبض|إضافة/i],['bal',/رصيد|balance/i]];
-function impParse(lines){
+function impRecords(lines){
+  const gaps=[];for(let i=1;i<lines.length;i++)if(lines[i].pg===lines[i-1].pg)gaps.push(lines[i-1].y-lines[i].y);
+  gaps.sort((a,b)=>a-b);const q=gaps.length?gaps[Math.floor(gaps.length*.75)]:12,th=Math.max(3,Math.min(q*.66,10)),out=[];
+  for(const l of lines){const p=out[out.length-1],cs=l.c.map(c=>({...c,y:l.y}));
+    if(p&&p.pg===l.pg&&p.ly-l.y<th){p.c.push(...cs);p.ly=l.y}else out.push({pg:l.pg,y:l.y,ly:l.y,c:cs})}
+  return out;
+}
+function impParse(lines0,info){
+  const lines=impRecords(lines0);
   let cols=null;const rows=[];let prevBal=null;
   for(const l of lines){
     const text=l.c.map(c=>c.s).join(' ');
     if(!impDate(text)){
-      const hits=l.c.map(c=>({c,r:(ROLE_RE.find(([k,re])=>re.test(c.s.replace(/\s/g,'')))||[])[0]})).filter(h=>h.r);
+      const hits=l.c.map(c=>({c,r:roleOf(c.s)})).filter(h=>h.r);
       if(hits.length>=2)cols=hits.map(h=>({r:h.r,x:h.c.x+h.c.w/2}));
+      else if(cols&&info&&/الإجمالي|الاجمالي|^total/i.test(text.replace(/\s/g,''))){
+        const t={in:0,out:0};for(const c of l.c){const n=impNum(c.s);if(!n||!n.dec)continue;const col=cols.reduce((a,b)=>Math.abs(b.x-(c.x+c.w/2))<Math.abs(a.x-(c.x+c.w/2))?b:a);if(col.r!=='bal')t[col.r]+=n.v}
+        if(t.in||t.out)info.tot=t}
       continue;
     }
     let date=null;const nums=[],tx=[];
     for(const c of l.c){
-      if(!date){const d=impDate(c.s);if(d){date=d;const rest=nd(c.s).replace(IMP_DATE,'').trim();if(rest&&!impNum(rest))tx.push({s:rest,x:c.x});continue}}
+      if(!date){const d=impDate(c.s);if(d){date=d;const rest=nd(c.s).replace(IMP_DATE,'').trim();if(rest&&!impNum(rest))tx.push({s:rest,x:c.x,y:c.y});continue}}
       if(impDate(c.s)&&impNum(c.s)==null&&/^\D*\d{1,4}[-\/.]\d/.test(nd(c.s))&&nd(c.s).length<=12)continue;
-      const n=impNum(c.s);if(n)nums.push({...n,x:c.x+c.w/2});else tx.push({s:c.s,x:c.x});
+      if(/^[-–—]+$/.test(c.s.trim()))continue;const n=impNum(c.s);if(n)nums.push({...n,x:c.x+c.w/2});else tx.push({s:c.s,x:c.x,y:c.y});
     }
     if(!date)continue;
     let pool=nums.filter(n=>n.dec);if(!pool.length)pool=nums.filter(n=>Math.abs(n.v)<1e9);
     if(!pool.length)continue;
-    let dir=null,amt=0,bal=null,byCol=false;
+    let dir=null,amt=0,bal=null,byCol=false,rev=false;
     if(cols){
       for(const n of pool){
         const col=cols.reduce((a,b)=>Math.abs(b.x-n.x)<Math.abs(a.x-n.x)?b:a);
-        if(col.r==='bal')bal=n.v;else if(Math.abs(n.v)>0&&!amt){amt=Math.abs(n.v);dir=col.r;byCol=true}
+        if(col.r==='bal')bal=n.v;else if(Math.abs(n.v)>0&&!amt){amt=Math.abs(n.v);dir=col.r;byCol=true;if(n.v<0){dir=dir==='in'?'out':'in';rev=true}}
       }
     }
     if(!amt){
@@ -1741,11 +1753,12 @@ function impParse(lines){
     if(!byCol&&bal!=null&&prevBal!=null&&amt){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
     if(bal!=null)prevBal=bal;
     const ar=tx.some(t=>/[\u0600-\u06FF]/.test(t.s));
-    tx.sort((a,b)=>ar?b.x-a.x:a.x-b.x);
-    const desc=tx.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
+    tx.sort((a,b)=>Math.abs((a.y||0)-(b.y||0))>3?b.y-a.y:(ar?b.x-a.x:a.x-b.x));
+    let desc=tx.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();if(rev)desc+=' (قيد معكوس)';
     if(!dir)dir=/ايداع|إيداع|deposit|credit|دائن|قبض/i.test(desc)?'in':'out';
-    rows.push({date,desc,amt:Math.round(amt*1000),dir,byCol});
+    rows.push({date,desc,amt:Math.round(amt*1000),dir,byCol,rev});
   }
+  rows.forEach((r,i)=>{if(r.rev&&!r.pair){const o=rows.find((x,k)=>k!==i&&!x.pair&&!x.rev&&x.amt===r.amt&&x.dir!==r.dir&&x.date<=r.date);if(o){r.pair=o.pair=true}}});
   return rows;
 }
 function openImport(){
@@ -1762,22 +1775,22 @@ async function impRead(file){
   try{await loadPdfJs()}catch(e){out.innerHTML='';return setErr('تعذر تحميل قارئ PDF. تأكد من اتصال الإنترنت وأعد المحاولة.')}
   let lines;
   try{lines=await pdfLines(await file.arrayBuffer())}catch(e){out.innerHTML='';return setErr('تعذر فتح الملف. تأكد أنه PDF سليم وغير محمي بكلمة مرور.')}
-  const rows=impParse(lines),acc=state.accounts.find(a=>a.id===gv('imp-acc'));
+  const info={},rows=impParse(lines,info),acc=state.accounts.find(a=>a.id===gv('imp-acc'));
   if(!rows.length){
     out.innerHTML=`<div class="panel"><h3>لم أجد حركات</h3><p class="note">قد يكون الملف صورة ممسوحة (غير نصي)، أو بتنسيق غير مألوف. أرسل لي نموذجًا منه في المحادثة لأضبط القارئ على بنكك.</p><details><summary>النص المستخرج</summary><pre style="white-space:pre-wrap;direction:ltr;font-size:12px;max-height:200px;overflow:auto">${esc(lines.slice(0,40).map(l=>l.c.map(c=>c.s).join(' | ')).join('\n')||'(لا يوجد نص)')}</pre></details></div>`;return;
   }
   const have={};for(const t of active())if(t.accountId===acc.id&&(t.type==='receipt'||t.type==='payment')){const k=t.date+'|'+(t.type==='receipt'?'in':'out')+'|'+t.amt;have[k]=(have[k]||0)+1}
   const seen={};
   rows.forEach(r=>{const k=r.date+'|'+r.dir+'|'+r.amt;seen[k]=(seen[k]||0)+1;r.dup=(have[k]||0)>=seen[k]});
-  state.imp={acc:acc.id,rows};
+  state.imp={acc:acc.id,rows,tot:info.tot};
   const ps=state.parties.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
   const nd1=rows.filter(r=>r.dup).length;
   out.innerHTML=`<div class="panel" style="margin-top:10px"><h3>تمت قراءة ${rows.length} حركة${nd1?` (${nd1} منها مسجّلة سابقًا ومُلغاة التحديد)`:''}</h3>
   <p class="note">راجع كل سطر: الاتجاه والمبلغ والتصنيف. إن اخترت عميلًا أو موردًا يُسجَّل تسديدًا له، وإلا يُسجَّل «إيراد مباشر» للقبض و«مصروف» للصرف.</p>
-  ${rows.some(r=>r.byCol)?`<div class="note okbox">تم تحديد الاتجاه من موضع العمود في الكشف: ما وقع تحت «مدين» ← صرف، وما وقع تحت «دائن» ← قبض (${rows.filter(r=>r.byCol).length} سطر).</div>${fld('imp-flip','تفسير الأعمدة',`<select id="imp-flip"><option value="0">مدين = صرف ، دائن = قبض (كشف المصرف)</option><option value="1">مدين = قبض ، دائن = صرف (كشف دفتر الشركة)</option></select>`)}`:''}
+  ${rows.some(r=>r.byCol)?`<div class="note okbox">تم تحديد الاتجاه من موضع العمود في الكشف: ما وقع تحت «مدين» ← صرف، وما وقع تحت «دائن» ← قبض (${rows.filter(r=>r.byCol).length} سطر).${rows.some(r=>r.pair)?` وُجد ${rows.filter(r=>r.pair).length} قيد معكوس مع ما يقابله، أُلغي تحديدها تلقائيًا لأن صافيها صفر.`:''}</div>${fld('imp-flip','تفسير الأعمدة',`<select id="imp-flip"><option value="0">مدين = صرف ، دائن = قبض (كشف المصرف)</option><option value="1">مدين = قبض ، دائن = صرف (كشف دفتر الشركة)</option></select>`)}`:''}
   <div id="imp-sum" class="impsum"></div>
   <div class="grid2">${fld('imp-cat','بند المصروف الافتراضي',`<select id="imp-cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>`)}<div class="f"><label>إجراءات سريعة</label><div class="actions" style="margin:0"><button class="btn ghost" data-act="impSwap">عكس الاتجاه للكل</button><button class="btn ghost" data-act="impAll">تحديد/إلغاء الكل</button></div></div></div>
-  <div class="tbl" style="max-height:48vh;overflow:auto"><table><tr><th></th><th>التاريخ</th><th>البيان</th><th>الاتجاه</th><th>المبلغ</th><th>التصنيف</th></tr>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-ir="${i}" ${r.dup?'':'checked'} style="width:18px;height:18px"></td><td><input type="date" id="ir-d-${i}" value="${r.date}" style="min-width:130px"></td><td><input id="ir-n-${i}" value="${esc(r.desc)}" style="min-width:170px"></td><td><select id="ir-t-${i}" class="dirsel ${r.dir}"><option value="in" ${r.dir==='in'?'selected':''}>قبض</option><option value="out" ${r.dir==='out'?'selected':''}>صرف</option></select></td><td><input id="ir-a-${i}" inputmode="decimal" value="${r.amt/1000}" style="width:100px"></td><td><select id="ir-p-${i}" style="min-width:130px"><option value="">تلقائي</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+  <div class="tbl" style="max-height:48vh;overflow:auto"><table><tr><th></th><th>التاريخ</th><th>البيان</th><th>الاتجاه</th><th>المبلغ</th><th>التصنيف</th></tr>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-ir="${i}" ${r.dup||r.pair?'':'checked'} style="width:18px;height:18px"></td><td><input type="date" id="ir-d-${i}" value="${r.date}" style="min-width:130px"></td><td><input id="ir-n-${i}" value="${esc(r.desc)}" style="min-width:170px"></td><td><select id="ir-t-${i}" class="dirsel ${r.dir}"><option value="in" ${r.dir==='in'?'selected':''}>قبض</option><option value="out" ${r.dir==='out'?'selected':''}>صرف</option></select></td><td><input id="ir-a-${i}" inputmode="decimal" value="${r.amt/1000}" style="width:100px"></td><td><select id="ir-p-${i}" style="min-width:130px"><option value="">تلقائي</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
   <div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn" id="impGo" data-act="impGo">استيراد المحدد إلى ${esc(acc.name)}</button></div></div>`;
   sheet().classList.add('wide');impSum();
 }
@@ -1789,7 +1802,11 @@ function impSum(){
     const a=toMilli(gv('ir-a-'+i))||0;if(sel.value==='in'){ni++;si+=a}else{no++;so+=a}
   });
   const cur=(state.accounts.find(a=>a.id===state.imp.acc)||{}).cur||'LYD';
-  el.innerHTML=`<span class="in">قبض: ${ni} حركة · ${fmt(si,cur)}</span><span class="out">صرف: ${no} حركة · ${fmt(so,cur)}</span><span>الصافي: ${fmt(si-so,cur)}</span>`;
+  let chk='';const T=state.imp.tot;
+  if(T){let ai=0,ao=0;state.imp.rows.forEach((r,i)=>{const sel=$('#ir-t-'+i);if(!sel)return;const a=toMilli(gv('ir-a-'+i))||0;if(sel.value==='in')ai+=a;else ao+=a});
+    const d=Math.abs((ai-ao)-(Math.round(T.in*1000)-Math.round(T.out*1000))),all=state.imp.rows.every((r,i)=>r.pair||document.querySelector('[data-ir="'+i+'"]').checked);
+    chk=d<=20&&all?`<span class="in">✓ الصافي مطابق لإجمالي الكشف المطبوع (قبض ${fmt(Math.round(T.in*1000),cur)} · صرف ${fmt(Math.round(T.out*1000),cur)})</span>`:`<span class="out">إجمالي الكشف المطبوع: قبض ${fmt(Math.round(T.in*1000),cur)} · صرف ${fmt(Math.round(T.out*1000),cur)}${all?` — الفرق ${fmt(d,cur)}`:' (قارِن بعد تحديد كل الحركات)'}</span>`}
+  el.innerHTML=`<span class="in">قبض: ${ni} حركة · ${fmt(si,cur)}</span><span class="out">صرف: ${no} حركة · ${fmt(so,cur)}</span><span>الصافي: ${fmt(si-so,cur)}</span>${chk}`;
 }
 document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('ir-'))impSum()});
 document.addEventListener('change',e=>{
@@ -1826,11 +1843,17 @@ ACT.impGo=async()=>{
 function ocrParse(text){
   const t=nd(text||''),o={};
   const d=impDate(t);if(d)o.date=d;
-  const ref=/(?:رقم\s*المرجع|المرجع|رقم\s*العملية|رقم\s*الحوالة|reference|ref\.?|transaction\s*(?:id|no))[^A-Za-z0-9]{0,6}([A-Za-z0-9\-]{5,})/i.exec(t);if(ref)o.ref=ref[1];
-  const kw=/(?:المبلغ|قيمة|amount|total|الاجمالي|الإجمالي)[^0-9\-]{0,12}([\d][\d,]*(?:\.\d+)?)/i.exec(t);
+  let ref=/(?:رمز\s*المعاملة|رقم\s*المرجع|المرجع|رقم\s*العملية|رقم\s*الحوالة|reference|ref\.?|transaction\s*(?:id|no|code))[^A-Za-z0-9]{0,8}([A-Za-z0-9\-]{5,})/i.exec(t);
+  ref=ref?ref[1]:null;
+  if(!ref){ /* رمز معاملة بلا عنوان مقروء: سلسلة طويلة من الحروف والأرقام لا تبدأ بصيغة IBAN */
+    for(const m of t.matchAll(/\b[A-Z0-9]{14,}\b/g)){const v=m[0];if(/^[A-Z]{2}\d{2}/.test(v)||!/\d/.test(v)||!/[A-Z]/.test(v))continue;ref=v;break}
+  }
+  if(ref){const f=ref.replace(/O/g,'0');if(/^[0-9A-F]+$/.test(f)&&f!==ref)ref=f;o.ref=ref}
+  const kw=/(?:المبلغ|قيمة|القيمة|amount|total|الاجمالي|الإجمالي)[^0-9\-]{0,12}([\d][\d,]*(?:\.\d+)?)/i.exec(t)||/([\d][\d,]*\.\d{1,3})[^0-9\n]{0,10}(?:المبلغ|القيمة|قيمة|amount)/i.exec(t);
   if(kw)o.amt=parseFloat(kw[1].replace(/,/g,''));
-  else{const nums=[...t.matchAll(/\d[\d,]*\.\d{1,3}/g)].map(m=>parseFloat(m[0].replace(/,/g,''))).filter(v=>v>0);if(nums.length)o.amt=Math.max(...nums)}
+  else{const nums=[...t.matchAll(/\d{1,3}(?:,\d{3})*\.\d{1,3}|\d+\.\d{1,3}/g)].map(m=>parseFloat(m[0].replace(/,/g,''))).filter(v=>v>0);if(nums.length)o.amt=Math.max(...nums)}
   if(/USD|\$|دولار/i.test(t))o.cur='USD';else if(/LYD|د\.?\s?ل|دينار/i.test(t))o.cur='LYD';
+  const nm=/\b[A-Z]{2,}(?:\s+[A-Z]{2,}){2,}\b/.exec(t);if(nm)o.name=nm[0].trim();
   return o;
 }
 async function loadOcr(){
@@ -1893,7 +1916,7 @@ async function imgPicked(file){
     const w=await Tesseract.createWorker('ara+eng');
     const r=await w.recognize(sm.blob);await w.terminate();
     const o=ocrParse(r.data.text),s=sheet(),mark=(id,v)=>{const e=s.querySelector('#'+id);if(e&&!e.dataset.touched&&v!=null&&v!==''){e.value=v;e.classList.add('sug')}};
-    if(o.date)mark('im-date',o.date);if(o.amt)mark('im-amt',o.amt);if(o.ref)mark('im-ref',o.ref);if(o.ref)mark('im-note','حوالة رقم '+o.ref);
+    if(o.date)mark('im-date',o.date);if(o.amt)mark('im-amt',o.amt);if(o.ref)mark('im-ref',o.ref);if(o.name)mark('im-note','حوالة إلى '+o.name);else if(o.ref)mark('im-note','حوالة رقم '+o.ref);
     if(o.cur){s.dataset.ocrcur=o.cur;const a=state.accounts.find(x=>x.cur===o.cur&&x.active!==false);if(a&&!s.querySelector('#im-acc').dataset.touched)s.querySelector('#im-acc').value=a.id}
     const raw=s.querySelector('#im-raw');if(raw){raw.style.display='';raw.querySelector('pre').textContent=r.data.text}
     const st=s.querySelector('#im-ocr');if(st)st.textContent='تمت القراءة. الحقول المظللة بالأصفر مقترحة من الصورة، تأكد منها قبل التسجيل.';

@@ -1594,6 +1594,7 @@ function permOK(act){
   if(k==='tab'){const M={txns:'txns',invoices:'invoices',parties:'parties',items:'items',accounts:'accounts',reports:'txns'}[arg];return M?can(M,'v'):true}
   if(k==='imp'||k==='implog')return seeAll()&&can('txns','a');
   if(k==='img')return can('txns','a');
+  if(k==='reset')return isMgr();
   if(k==='rep'||k==='pick')return can('txns','v');
   return true;
 }
@@ -1601,7 +1602,7 @@ const _md=menuDef;
 menuDef=function(){
   const g=_md();
   {const a=g.find(x=>x.l==='المحاسبة');if(a){a.i.push(['تسجيل حوالة من صورة','img']);if(seeAll()){a.i.push(['استيراد كشف حساب PDF','imp']);a.i.push(['سجل الاستيراد والتراجع','implog'])}}}
-  if(isMgr()){const a=g.find(x=>x.l==='الإدارة');if(a)a.i.splice(a.i.length-1,0,['الصلاحيات','tab:perms'])}
+  if(isMgr()){const a=g.find(x=>x.l==='الإدارة');if(a){a.i.splice(a.i.length-1,0,['الصلاحيات','tab:perms']);a.i.splice(a.i.length-1,0,['تصفير المنظومة','reset'])}}
   return g.map(x=>({l:x.l,i:x.i.filter(([l,a])=>permOK(a))})).filter(x=>x.i.length);
 };
 const _ta=tabAllowed;
@@ -2082,7 +2083,7 @@ ACT.undoImp=async(id,el)=>{
     search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
     go:'<path d="M5 12h14M13 6l6 6-6 6"/>',trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
     list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'};
-  const R=[[/تراجع|استرجاع/,'undo'],[/إلغاء السند|حذف/,'ban'],[/^(إلغاء|الغاء)$|إغلاق|^رجوع|البقاء/,'close'],[/طباعة/,'print'],[/عكس/,'swap'],[/استيراد|رفع|اختيار ملف/,'up'],[/تصدير|CSV|تنزيل|نسخة احتياطية/,'down'],[/تعديل/,'edit'],[/ربط/,'link'],[/صورة/,'image'],[/خروج/,'out'],[/بحث/,'search'],[/عرض|كشف|بطاقة|تقرير/,'eye'],[/إضافة|جديد|إنشاء|فاتورة|عرض سعر/,'plus'],[/حفظ|تسجيل|تأكيد|اعتماد|قبول|موافق|دخول/,'check'],[/تحويل|متابعة|التالي/,'go'],[/تحديد/,'list']];
+  const R=[[/تصفير/,'trash'],[/تراجع|استرجاع/,'undo'],[/إلغاء السند|حذف/,'ban'],[/^(إلغاء|الغاء)$|إغلاق|^رجوع|البقاء/,'close'],[/طباعة/,'print'],[/عكس/,'swap'],[/استيراد|رفع|اختيار ملف/,'up'],[/تصدير|CSV|تنزيل|نسخة احتياطية/,'down'],[/تعديل/,'edit'],[/ربط/,'link'],[/صورة/,'image'],[/خروج/,'out'],[/بحث/,'search'],[/عرض|كشف|بطاقة|تقرير/,'eye'],[/إضافة|جديد|إنشاء|فاتورة|عرض سعر/,'plus'],[/حفظ|تسجيل|تأكيد|اعتماد|قبول|موافق|دخول/,'check'],[/تحويل|متابعة|التالي/,'go'],[/تحديد/,'list']];
   const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
   let pend=false;
   function run(){
@@ -2096,6 +2097,40 @@ ACT.undoImp=async(id,el)=>{
   new MutationObserver(()=>{if(!pend){pend=true;requestAnimationFrame(run)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
   run();
 })();
+
+
+/* ---------- تصفير المنظومة (للمدير فقط، برمز سري يُتحقق منه في قاعدة البيانات) ---------- */
+ACT.reset=()=>{
+  if(!isMgr())return;
+  openSheet(`<h2>تصفير المنظومة</h2>
+  <div class="okbox" style="background:#fbeae8;border-color:#efc4c0;color:#8a1c15">سيُحذف نهائيًا: كل السندات (قبض، صرف، مبيعات، مشتريات، رواتب، تحويلات) وكل الفواتير وعروض الأسعار، وتعود الأرصدة والترقيم إلى الصفر.<br>يبقى: الحسابات (الخزائن والمصارف) والعملاء والموردون والأصناف والموظفون والمستخدمون.</div>
+  <p style="font-size:17px;font-weight:700;margin:14px 0">هل أنت متأكد؟</p>
+  <div class="actions"><button class="btn ghost" data-act="close">لا، إلغاء</button><button class="btn danger" data-act="reset2">نعم، متابعة</button></div>`);
+};
+ACT.reset2=()=>{
+  if(!isMgr())return;
+  openSheet(`<h2>تأكيد التصفير</h2><div id="err"></div>
+  <p style="font-size:17px;font-weight:700;color:#b3261e;margin:6px 0 12px">ستخسر جميع الحسابات والسندات والفواتير ولا يمكن التراجع. متأكد؟</p>
+  <p class="note">سيُنزَّل ملف نسخة احتياطية تلقائيًا قبل الحذف. أدخل رمز التأكيد للمتابعة.</p>
+  ${fld('rs-code','رمز التأكيد',`<input id="rs-code" type="password" inputmode="numeric" autocomplete="off" dir="ltr">`)}
+  <div class="actions"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn danger" id="rsGo" data-act="reset3">تصفير نهائي</button></div>`);
+};
+ACT.reset3=async()=>{
+  if(!isMgr())return;
+  const code=gv('rs-code').trim();if(!code)return setErr('أدخل رمز التأكيد.');
+  const now=Date.now(),L=ACT.reset3.lock||0;
+  if(now<L)return setErr('محاولات خاطئة كثيرة. انتظر دقيقة ثم أعد المحاولة.');
+  const btn=$('#rsGo');btn.disabled=true;
+  const snap=JSON.stringify(Object.fromEntries([['at',new Date().toISOString()]].concat(['accounts','parties','txns','proformas','staff','settings','items','employees'].map(k=>[k,state[k]]))));
+  const r=await sb.rpc('reset_all',{code});
+  if(r.error){
+    btn.disabled=false;ACT.reset3.n=(ACT.reset3.n||0)+1;
+    if(ACT.reset3.n>=3){ACT.reset3.lock=Date.now()+60000;ACT.reset3.n=0}
+    return setErr(/bad code/i.test(r.error.message)?'الرمز غير صحيح.':'تعذر التصفير. تأكد من اتصالك وصلاحيتك.');
+  }
+  try{const el=document.createElement('a');el.href=URL.createObjectURL(new Blob([snap],{type:'application/json'}));el.download='backup-before-reset-'+today()+'.json';document.body.appendChild(el);el.click();el.remove()}catch(e){}
+  closeSheet();toast('تم تصفير المنظومة');setTimeout(()=>location.reload(),1200);
+};
 
 </script>
 </body>

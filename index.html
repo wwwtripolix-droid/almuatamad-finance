@@ -315,6 +315,43 @@ nav.tabs button[aria-current=true]{color:var(--primary);font-weight:600;border-t
 }
 #scrim{z-index:80}
 
+/* ===== الإصدار 3: زجاجي خفيف، أزرار بارزة، تراجع ===== */
+html body{background:linear-gradient(135deg,#e4ecf5 0%,#f5f1e8 55%,#e2e9f2 100%) fixed}
+.panel,.kpi,.tbl{background:rgba(255,255,255,.68);border:1px solid rgba(255,255,255,.75);box-shadow:0 1px 2px rgba(20,40,70,.06),0 10px 26px -14px rgba(20,40,70,.28)}
+#sheet{background:rgba(255,255,255,.84);border:1px solid rgba(255,255,255,.8);box-shadow:0 24px 60px -20px rgba(10,25,45,.5)}
+#scrim{background:rgba(15,25,40,.36)}
+@supports((backdrop-filter:blur(2px)) or (-webkit-backdrop-filter:blur(2px))){
+ .panel,.kpi,.tbl{-webkit-backdrop-filter:blur(12px) saturate(1.25);backdrop-filter:blur(12px) saturate(1.25)}
+ #sheet{-webkit-backdrop-filter:blur(20px) saturate(1.3);backdrop-filter:blur(20px) saturate(1.3);background:rgba(255,255,255,.9)}
+ #scrim.on{-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px)}
+}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(180deg,#2d5483 0%,#1f3a5a 100%);border:1px solid #17304c;color:#fff;
+ box-shadow:inset 0 1px 0 rgba(255,255,255,.28),0 2px 0 #12263d,0 9px 14px -9px rgba(18,38,61,.75);transition:transform .08s,box-shadow .08s,filter .15s}
+.btn:hover{filter:brightness(1.09);transform:translateY(-1px)}
+.btn:active{transform:translateY(2px);box-shadow:inset 0 2px 4px rgba(0,0,0,.35)}
+.btn.brass{background:linear-gradient(180deg,#2d5483 0%,#1f3a5a 100%)}
+.btn.ghost{background:linear-gradient(180deg,#fff,#edf0f4);color:#1f3a5a;border:1px solid #c3cbd6;box-shadow:inset 0 1px 0 #fff,0 2px 0 #c3cbd6,0 8px 12px -9px rgba(20,40,70,.45)}
+.btn.ghost:hover{background:linear-gradient(180deg,#fff,#e6ebf1)}
+.btn.danger{background:linear-gradient(180deg,#cc3b32,#a3241c);border-color:#861b15;box-shadow:inset 0 1px 0 rgba(255,255,255,.25),0 2px 0 #741610,0 9px 14px -9px rgba(120,20,15,.7)}
+.btn:disabled{transform:none;filter:grayscale(.3);box-shadow:none}
+.btn .ic,.chip-user .ic{width:17px;height:17px;flex:none}
+.chip-user{display:inline-flex;align-items:center;gap:6px}
+.dirsel{font-weight:700;border-radius:8px}
+.dirsel.in{background:#e5f3ec;color:#1d7a4a;border-color:#8fcaa9}
+.dirsel.out{background:#fbeae8;color:#b3261e;border-color:#e3a8a3}
+.impsum{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+.impsum span{background:rgba(255,255,255,.8);border:1px solid var(--line);border-radius:999px;padding:5px 12px;font-size:13px;font-weight:600}
+.impsum .in{color:#1d7a4a;background:#e5f3ec;border-color:#bfe0cf}.impsum .out{color:#b3261e;background:#fbeae8;border-color:#efc4c0}
+.okbox{background:#eaf4ee;border:1px solid #bfe0cf;border-radius:8px;padding:8px 12px;margin:8px 0;color:#1d5c3a}
+.tbl table tr:nth-child(even) td{background:rgba(31,58,90,.03)}
+.tbl th{position:sticky;top:0;background:#eef2f7;z-index:1}
+#undobar,#idlewarn{position:fixed;left:50%;bottom:84px;transform:translate(-50%,20px);opacity:0;pointer-events:none;z-index:95;display:flex;align-items:center;gap:12px;
+ background:rgba(20,32,48,.9);color:#fff;border-radius:12px;padding:10px 14px;box-shadow:0 14px 34px -10px rgba(0,0,0,.6);transition:.25s;max-width:92vw;font-size:14px}
+#undobar.on,#idlewarn.on{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#undobar .btn,#idlewarn .btn{padding:7px 14px;background:linear-gradient(180deg,#e4b44a,#b98a22);border-color:#8f6a15;box-shadow:0 2px 0 #7a5a10;color:#1c1405}
+#undobar .x{background:none;border:0;color:#fff;font-size:22px;line-height:1;padding:0 4px;opacity:.7}
+@media(min-width:900px){#undobar,#idlewarn{bottom:28px}}
+
 </style>
 
 
@@ -1555,7 +1592,7 @@ function permOK(act){
   if(k==='exp'||k==='dep')return can('txns','a');
   if(k==='form')return arg==='account'?can('accounts','a'):can('txns','a');
   if(k==='tab'){const M={txns:'txns',invoices:'invoices',parties:'parties',items:'items',accounts:'accounts',reports:'txns'}[arg];return M?can(M,'v'):true}
-  if(k==='imp')return seeAll()&&can('txns','a');
+  if(k==='imp'||k==='implog')return seeAll()&&can('txns','a');
   if(k==='img')return can('txns','a');
   if(k==='rep'||k==='pick')return can('txns','v');
   return true;
@@ -1563,7 +1600,7 @@ function permOK(act){
 const _md=menuDef;
 menuDef=function(){
   const g=_md();
-  {const a=g.find(x=>x.l==='المحاسبة');if(a){a.i.push(['تسجيل حوالة من صورة','img']);if(seeAll())a.i.push(['استيراد كشف حساب PDF','imp'])}}
+  {const a=g.find(x=>x.l==='المحاسبة');if(a){a.i.push(['تسجيل حوالة من صورة','img']);if(seeAll()){a.i.push(['استيراد كشف حساب PDF','imp']);a.i.push(['سجل الاستيراد والتراجع','implog'])}}}
   if(isMgr()){const a=g.find(x=>x.l==='الإدارة');if(a)a.i.splice(a.i.length-1,0,['الصلاحيات','tab:perms'])}
   return g.map(x=>({l:x.l,i:x.i.filter(([l,a])=>permOK(a))})).filter(x=>x.i.length);
 };
@@ -1657,9 +1694,16 @@ async function pdfLines(buf){
   });
   return lines;
 }
+const AR_W='في|من|على|الى|إلى|عن|رسوم|طلب|فتح|حساب|الحساب|تحويل|ايداع|إيداع|سحب|رصيد|مبلغ|بدل|دفع|شيك|عمولة|حوالة|قيمة|فاتورة|صك|نقدي|نقد|الدمغة|الجارية|الحسابات|مصرف|بنك|رسم|خدمات';
+const AR_RE=new RegExp('^('+AR_W+')$');
+const arScore=s=>{let sc=0;for(const w of s.split(/\s+/)){if(!w)continue;if(/^ال./.test(w))sc+=2;if(/.لا$/.test(w))sc-=2;if(/^[ةىءؤئ]/.test(w))sc-=3;if(/[ةى]$/.test(w))sc+=1;if(AR_RE.test(w))sc+=3;if(AR_RE.test([...w].reverse().join('')))sc-=3}return sc};
 function fixCell(s){
-  if(/[\uFB50-\uFEFF]/.test(s))s=[...s].reverse().join('').replace(/[A-Za-z0-9.,:\/-]+/g,m=>[...m].reverse().join(''));
-  return s.normalize('NFKC');
+  const rv=x=>[...x].reverse().join('').replace(/[A-Za-z0-9.,:\/-]+/g,m=>[...m].reverse().join(''));
+  const a=s.normalize('NFKC');
+  if(!/[\u0600-\u06FF\uFB50-\uFEFF]/.test(s))return a;
+  const b=rv(s).normalize('NFKC'),sa=arScore(a),sb=arScore(b);
+  if(sb>sa)return b;if(sa>sb)return a;
+  return /[\uFB50-\uFEFF]/.test(s)?b:a;
 }
 const ROLE_RE=[['out',/مدين|debit|سحب|withdraw|صرف|خصم/i],['in',/دائن|ادئن|دائن|credit|ايداع|إيداع|deposit|قبض|إضافة/i],['bal',/رصيد|balance/i]];
 function impParse(lines){
@@ -1680,11 +1724,11 @@ function impParse(lines){
     if(!date)continue;
     let pool=nums.filter(n=>n.dec);if(!pool.length)pool=nums.filter(n=>Math.abs(n.v)<1e9);
     if(!pool.length)continue;
-    let dir=null,amt=0,bal=null;
+    let dir=null,amt=0,bal=null,byCol=false;
     if(cols){
       for(const n of pool){
         const col=cols.reduce((a,b)=>Math.abs(b.x-n.x)<Math.abs(a.x-n.x)?b:a);
-        if(col.r==='bal')bal=n.v;else if(Math.abs(n.v)>0&&!amt){amt=Math.abs(n.v);dir=col.r}
+        if(col.r==='bal')bal=n.v;else if(Math.abs(n.v)>0&&!amt){amt=Math.abs(n.v);dir=col.r;byCol=true}
       }
     }
     if(!amt){
@@ -1694,13 +1738,13 @@ function impParse(lines){
       if(bal!=null&&prevBal!=null){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
       if(!dir)dir=nz.v<0?'out':null;
     }
-    if(bal!=null&&prevBal!=null&&amt){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
+    if(!byCol&&bal!=null&&prevBal!=null&&amt){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
     if(bal!=null)prevBal=bal;
     const ar=tx.some(t=>/[\u0600-\u06FF]/.test(t.s));
     tx.sort((a,b)=>ar?b.x-a.x:a.x-b.x);
     const desc=tx.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
     if(!dir)dir=/ايداع|إيداع|deposit|credit|دائن|قبض/i.test(desc)?'in':'out';
-    rows.push({date,desc,amt:Math.round(amt*1000),dir});
+    rows.push({date,desc,amt:Math.round(amt*1000),dir,byCol});
   }
   return rows;
 }
@@ -1730,15 +1774,32 @@ async function impRead(file){
   const nd1=rows.filter(r=>r.dup).length;
   out.innerHTML=`<div class="panel" style="margin-top:10px"><h3>تمت قراءة ${rows.length} حركة${nd1?` (${nd1} منها مسجّلة سابقًا ومُلغاة التحديد)`:''}</h3>
   <p class="note">راجع كل سطر: الاتجاه والمبلغ والتصنيف. إن اخترت عميلًا أو موردًا يُسجَّل تسديدًا له، وإلا يُسجَّل «إيراد مباشر» للقبض و«مصروف» للصرف.</p>
+  ${rows.some(r=>r.byCol)?`<div class="note okbox">تم تحديد الاتجاه من موضع العمود في الكشف: ما وقع تحت «مدين» ← صرف، وما وقع تحت «دائن» ← قبض (${rows.filter(r=>r.byCol).length} سطر).</div>${fld('imp-flip','تفسير الأعمدة',`<select id="imp-flip"><option value="0">مدين = صرف ، دائن = قبض (كشف المصرف)</option><option value="1">مدين = قبض ، دائن = صرف (كشف دفتر الشركة)</option></select>`)}`:''}
+  <div id="imp-sum" class="impsum"></div>
   <div class="grid2">${fld('imp-cat','بند المصروف الافتراضي',`<select id="imp-cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>`)}<div class="f"><label>إجراءات سريعة</label><div class="actions" style="margin:0"><button class="btn ghost" data-act="impSwap">عكس الاتجاه للكل</button><button class="btn ghost" data-act="impAll">تحديد/إلغاء الكل</button></div></div></div>
-  <div class="tbl" style="max-height:48vh;overflow:auto"><table><tr><th></th><th>التاريخ</th><th>البيان</th><th>الاتجاه</th><th>المبلغ</th><th>التصنيف</th></tr>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-ir="${i}" ${r.dup?'':'checked'} style="width:18px;height:18px"></td><td><input type="date" id="ir-d-${i}" value="${r.date}" style="min-width:130px"></td><td><input id="ir-n-${i}" value="${esc(r.desc)}" style="min-width:170px"></td><td><select id="ir-t-${i}"><option value="in" ${r.dir==='in'?'selected':''}>قبض</option><option value="out" ${r.dir==='out'?'selected':''}>صرف</option></select></td><td><input id="ir-a-${i}" inputmode="decimal" value="${r.amt/1000}" style="width:100px"></td><td><select id="ir-p-${i}" style="min-width:130px"><option value="">تلقائي</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+  <div class="tbl" style="max-height:48vh;overflow:auto"><table><tr><th></th><th>التاريخ</th><th>البيان</th><th>الاتجاه</th><th>المبلغ</th><th>التصنيف</th></tr>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-ir="${i}" ${r.dup?'':'checked'} style="width:18px;height:18px"></td><td><input type="date" id="ir-d-${i}" value="${r.date}" style="min-width:130px"></td><td><input id="ir-n-${i}" value="${esc(r.desc)}" style="min-width:170px"></td><td><select id="ir-t-${i}" class="dirsel ${r.dir}"><option value="in" ${r.dir==='in'?'selected':''}>قبض</option><option value="out" ${r.dir==='out'?'selected':''}>صرف</option></select></td><td><input id="ir-a-${i}" inputmode="decimal" value="${r.amt/1000}" style="width:100px"></td><td><select id="ir-p-${i}" style="min-width:130px"><option value="">تلقائي</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
   <div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn" id="impGo" data-act="impGo">استيراد المحدد إلى ${esc(acc.name)}</button></div></div>`;
-  sheet().classList.add('wide');
+  sheet().classList.add('wide');impSum();
 }
+function impSum(){
+  const el=$('#imp-sum');if(!el||!state.imp)return;let ni=0,no=0,si=0,so=0;
+  state.imp.rows.forEach((r,i)=>{
+    const sel=$('#ir-t-'+i);if(!sel)return;sel.className='dirsel '+sel.value;
+    const c=document.querySelector('[data-ir="'+i+'"]');if(!c||!c.checked)return;
+    const a=toMilli(gv('ir-a-'+i))||0;if(sel.value==='in'){ni++;si+=a}else{no++;so+=a}
+  });
+  const cur=(state.accounts.find(a=>a.id===state.imp.acc)||{}).cur||'LYD';
+  el.innerHTML=`<span class="in">قبض: ${ni} حركة · ${fmt(si,cur)}</span><span class="out">صرف: ${no} حركة · ${fmt(so,cur)}</span><span>الصافي: ${fmt(si-so,cur)}</span>`;
+}
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('ir-'))impSum()});
+document.addEventListener('change',e=>{
+  if(e.target.id==='imp-flip'&&state.imp){const f=e.target.value==='1';state.imp.rows.forEach((r,i)=>{if(r.byCol){const s=$('#ir-t-'+i);if(s)s.value=f?(r.dir==='in'?'out':'in'):r.dir}})}
+  if(e.target.id&&(e.target.id.startsWith('ir-')||e.target.id==='imp-flip')||(e.target.dataset&&e.target.dataset.ir!=null))impSum();
+});
 document.addEventListener('change',e=>{if(e.target.id==='imp-file'&&e.target.files[0])impRead(e.target.files[0]);if(e.target.id==='imp-acc'){const o=$('#imp-out');if(o)o.innerHTML=''}});
 ACT.imp=()=>openImport();
-ACT.impSwap=()=>document.querySelectorAll('[id^="ir-t-"]').forEach(s=>{s.value=s.value==='in'?'out':'in'});
-ACT.impAll=()=>{const c=[...document.querySelectorAll('[data-ir]')],on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on)};
+ACT.impSwap=()=>{document.querySelectorAll('[id^="ir-t-"]').forEach(s=>{s.value=s.value==='in'?'out':'in'});impSum()};
+ACT.impAll=()=>{const c=[...document.querySelectorAll('[data-ir]')],on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on);impSum()};
 ACT.impGo=async()=>{
   const im=state.imp;if(!im)return;const acc=state.accounts.find(a=>a.id===im.acc);
   const sel=[...document.querySelectorAll('[data-ir]')].filter(c=>c.checked).map(c=>+c.dataset.ir);
@@ -1749,15 +1810,15 @@ ACT.impGo=async()=>{
     if(!date||!(amt>0))return toast(`السطر ${i+1}: تاريخ أو مبلغ غير صحيح`);
     items.push({date,amt,dir:gv('ir-t-'+i),note:gv('ir-n-'+i),party:gv('ir-p-'+i)});
   }
-  const cat=gv('imp-cat'),btn=$('#impGo');btn.disabled=true;let n=0;
+  const cat=gv('imp-cat'),btn=$('#impGo');btn.disabled=true;let n=0;const batch='b'+Date.now().toString(36),ids=[];
   try{
     for(const x of items){
       const type=x.dir==='in'?'receipt':'payment',seq=await nextNo(type);
-      const t={type,cur:acc.cur,amt:x.amt,date:x.date,accountId:acc.id,note:x.note,by:state.uid,at:Date.now(),status:'ok',seq,no:TYPES[type].p+'-'+String(seq).padStart(4,'0'),src:'import'};
+      const t={type,cur:acc.cur,amt:x.amt,date:x.date,accountId:acc.id,note:x.note,by:state.uid,at:Date.now(),status:'ok',seq,no:TYPES[type].p+'-'+String(seq).padStart(4,'0'),src:'import',batch,batchAt:Date.now()};
       if(x.party){t.purpose='settle';t.partyId=x.party}else if(type==='receipt')t.purpose='income';else{t.purpose='expense';t.category=cat}
-      await state.db.doc('txns/'+uid8()).set(t);n++;btn.textContent=`جارٍ الاستيراد ${n}/${items.length}`;
+      const tid=uid8();await state.db.doc('txns/'+tid).set(t);ids.push(tid);n++;btn.textContent=`جارٍ الاستيراد ${n}/${items.length}`;
     }
-    state.imp=null;closeSheet();toast(`تم استيراد ${n} حركة`);
+    state.imp=null;closeSheet();toast(`تم استيراد ${n} حركة`);undoBar(`تم استيراد ${n} حركة إلى ${acc.name}`,()=>undoBatch(batch));
   }catch(e){btn.disabled=false;toast(`توقف الاستيراد بعد ${n} حركة. راجع الحركات قبل إعادة المحاولة.`)}
 };
 
@@ -1876,6 +1937,8 @@ txDetail=function(id){
   let h='';
   if(t.img)h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="txImg:${esc(id)}">عرض صورة الحوالة المرفقة</button>`;
   if(editable(t))h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="txEdit:${esc(id)}">تعديل السند</button>`;
+  if(editable(t)&&t.edits&&t.edits.length)h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="undoEd:${esc(id)}">تراجع عن آخر تعديل</button>`;
+  if(t.status==='void'&&seeAll()&&can('txns','e'))h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="unvoid:${esc(id)}">تراجع عن الإلغاء (استرجاع السند)</button>`;
   if(t.edits&&t.edits.length)h+=`<p class="note" style="margin-top:8px">عُدّل ${t.edits.length} مرة، آخرها بواسطة ${esc(staffName(t.edits[t.edits.length-1].by))}</p>`;
   if(h)sheet().insertAdjacentHTML('beforeend',h);
 };
@@ -1915,9 +1978,101 @@ ACT.txEditSave=async id=>{
   const old={};for(const k of Object.keys(n))if(n[k]!==t[k])old[k]=t[k]===undefined?null:t[k];
   if(!Object.keys(old).length)return closeSheet();
   const btn=$('#edSave');btn.disabled=true;
-  try{await state.db.doc('txns/'+id).update({...n,edits:(t.edits||[]).concat([{at:Date.now(),by:state.uid,old}])});closeSheet();toast('تم حفظ التعديل')}
+  try{await state.db.doc('txns/'+id).update({...n,edits:(t.edits||[]).concat([{at:Date.now(),by:state.uid,old}])});closeSheet();toast('تم حفظ التعديل');undoBar('تم حفظ التعديل على '+t.no,()=>undoEdit(id))}
   catch(e){btn.disabled=false;setErr('تعذر الحفظ.')}
 };
+
+
+/* ---------- التراجع ---------- */
+function undoBar(msg,fn,ms){
+  let b=$('#undobar');if(!b){b=document.createElement('div');b.id='undobar';document.body.appendChild(b)}
+  clearTimeout(undoBar.h);
+  b.innerHTML=`<span>${esc(msg)}</span><button class="btn" id="undoBtn">تراجع</button><button class="x" aria-label="إغلاق">×</button>`;
+  b.className='on';
+  b.querySelector('#undoBtn').onclick=async e=>{e.currentTarget.disabled=true;try{await fn();toast('تم التراجع')}catch(x){toast('تعذر التراجع')}b.className=''};
+  b.querySelector('.x').onclick=()=>{b.className=''};
+  undoBar.h=setTimeout(()=>{b.className=''},ms||90000);
+}
+async function undoBatch(batch){
+  const ts=state.txns.filter(t=>t.batch===batch&&t.status!=='void');
+  for(const t of ts){
+    let done=false;
+    if(isMgr()){try{await state.db.doc('txns/'+t.id).delete();done=true}catch(e){}}
+    if(!done)await state.db.doc('txns/'+t.id).update({status:'void',voidBy:state.uid,voidAt:Date.now(),voidWhy:'تراجع عن الاستيراد'});
+  }
+}
+async function undoEdit(id){
+  const t=state.txns.find(x=>x.id===id);if(!t||!t.edits||!t.edits.length)throw new Error('none');
+  const last=t.edits[t.edits.length-1];
+  await state.db.doc('txns/'+id).update({...last.old,edits:t.edits.slice(0,-1)});
+}
+async function unvoid(id){await state.db.doc('txns/'+id).update({status:'ok',voidBy:null,voidAt:null})}
+ACT.undoEd=async id=>{
+  const b=sheet().querySelector('[data-act^="undoEd:"]');
+  if(b&&b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى للتأكيد';return}
+  try{await undoEdit(id);closeSheet();toast('تم التراجع عن آخر تعديل')}catch(e){toast('تعذر التراجع')}
+};
+ACT.unvoid=async id=>{try{await unvoid(id);closeSheet();toast('تم استرجاع السند')}catch(e){toast('تعذر الاسترجاع')}};
+{const _v=ACT.void;ACT.void=async function(id){
+  const b=sheet().querySelector('[data-act^="void:"]'),second=b&&b.dataset.sure==='1';
+  await _v.apply(this,arguments);
+  if(second)setTimeout(()=>{const t=state.txns.find(x=>x.id===id);if(t&&t.status==='void')undoBar('تم إلغاء السند '+t.no,()=>unvoid(id))},700);
+}}
+ACT.implog=()=>{
+  const g={};for(const t of state.txns)if(t.batch){(g[t.batch]=g[t.batch]||{id:t.batch,at:t.batchAt||t.at,acc:t.accountId,cur:t.cur,ts:[]}).ts.push(t)}
+  const list=Object.values(g).sort((a,b)=>b.at-a.at);
+  openSheet(`<h2>سجل الاستيراد والتراجع</h2><p class="note">كل دفعة استيراد تظهر هنا، ويمكن التراجع عنها كاملة${isMgr()?' (تُحذف حركاتها)':' (تُلغى حركاتها)'}.</p>
+  ${list.length?list.map(b=>{const a=b.ts.filter(t=>t.status!=='void'),si=a.filter(t=>t.type==='receipt').reduce((x,t)=>x+t.amt,0),so=a.filter(t=>t.type==='payment').reduce((x,t)=>x+t.amt,0);
+    return `<div class="panel" style="margin-bottom:10px"><b>${new Date(b.at).toLocaleString('ar-LY')}</b> · ${esc(accName(b.acc))}<div class="impsum" style="margin-top:8px"><span>${a.length} حركة فعّالة</span><span class="in">قبض ${fmt(si,b.cur)}</span><span class="out">صرف ${fmt(so,b.cur)}</span></div>${a.length?`<button class="btn danger" style="margin-top:10px" data-act="undoImp:${esc(b.id)}">التراجع عن هذه الدفعة</button>`:'<p class="note">تم التراجع عنها.</p>'}</div>`}).join(''):'<p class="note">لا توجد دفعات استيراد.</p>'}
+  <div class="actions"><button class="btn ghost" data-act="close">إغلاق</button></div>`);
+};
+ACT.undoImp=async(id,el)=>{
+  if(el&&el.dataset.sure!=='1'){el.dataset.sure='1';el.textContent='اضغط مرة أخرى للتأكيد';return}
+  try{await undoBatch(id);toast('تم التراجع عن الدفعة');setTimeout(()=>ACT.implog(),600)}catch(e){toast('تعذر التراجع')}
+};
+
+/* ---------- خروج تلقائي بعد 5 دقائق خمول ---------- */
+(function(){
+  const LIM=5*60*1000;let last=Date.now(),warned=false;
+  const hide=()=>{const w=$('#idlewarn');if(w)w.className=''};
+  const bump=()=>{last=Date.now();if(warned){warned=false;hide()}};
+  ['pointerdown','keydown','scroll','touchstart','mousemove','input'].forEach(ev=>addEventListener(ev,bump,{passive:true,capture:true}));
+  const out=async()=>{try{await sb.auth.signOut()}catch(e){}location.reload()};
+  setInterval(()=>{
+    if(!state.uid)return;const idle=Date.now()-last;
+    if(idle>=LIM)return out();
+    if(idle>=LIM-30000&&!warned){warned=true;let w=$('#idlewarn');if(!w){w=document.createElement('div');w.id='idlewarn';document.body.appendChild(w)}
+      w.innerHTML='<span>سيتم تسجيل خروجك خلال 30 ثانية لعدم النشاط.</span><button class="btn">البقاء متصلًا</button>';w.className='on';w.querySelector('button').onclick=bump}
+  },5000);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&state.uid&&Date.now()-last>=LIM)out()});
+})();
+
+/* ---------- أيقونات الأزرار ---------- */
+(function(){
+  const P={
+    plus:'<path d="M12 5v14M5 12h14"/>',print:'<path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/>',
+    close:'<path d="M18 6 6 18M6 6l12 12"/>',check:'<path d="M20 6 9 17l-5-5"/>',edit:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+    ban:'<circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/>',undo:'<path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-15-6.7L3 13"/>',
+    up:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m17 8-5-5-5 5"/><path d="M12 3v12"/>',down:'<path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/><path d="M12 15V3"/>',
+    swap:'<path d="M17 3l4 4-4 4"/><path d="M3 7h18"/><path d="M7 21l-4-4 4-4"/><path d="M21 17H3"/>',image:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="8.5" cy="8.5" r="1.5"/><path d="m21 15-5-5L5 21"/>',
+    out:'<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5"/><path d="M21 12H9"/>',link:'<path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/>',
+    search:'<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',eye:'<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/>',
+    go:'<path d="M5 12h14M13 6l6 6-6 6"/>',trash:'<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/>',user:'<circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/>',
+    list:'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'};
+  const R=[[/تراجع|استرجاع/,'undo'],[/إلغاء السند|حذف/,'ban'],[/^(إلغاء|الغاء)$|إغلاق|^رجوع|البقاء/,'close'],[/طباعة/,'print'],[/عكس/,'swap'],[/استيراد|رفع|اختيار ملف/,'up'],[/تصدير|CSV|تنزيل|نسخة احتياطية/,'down'],[/تعديل/,'edit'],[/ربط/,'link'],[/صورة/,'image'],[/خروج/,'out'],[/بحث/,'search'],[/عرض|كشف|بطاقة|تقرير/,'eye'],[/إضافة|جديد|إنشاء|فاتورة|عرض سعر/,'plus'],[/حفظ|تسجيل|تأكيد|اعتماد|قبول|موافق|دخول/,'check'],[/تحويل|متابعة|التالي/,'go'],[/تحديد/,'list']];
+  const svg=k=>`<svg class="ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${P[k]}</svg>`;
+  let pend=false;
+  function run(){
+    pend=false;
+    document.querySelectorAll('button.btn,button.chip-user').forEach(b=>{
+      if(b.querySelector('svg.ic')||b.classList.contains('x'))return;
+      const t=(b.textContent||'').trim();if(!t)return;
+      const r=R.find(([re])=>re.test(t));if(r)b.insertAdjacentHTML('afterbegin',svg(r[1]));
+    });
+  }
+  new MutationObserver(()=>{if(!pend){pend=true;requestAnimationFrame(run)}}).observe(document.body,{childList:true,subtree:true,characterData:true});
+  run();
+})();
 
 </script>
 </body>

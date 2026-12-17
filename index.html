@@ -1555,12 +1555,15 @@ function permOK(act){
   if(k==='exp'||k==='dep')return can('txns','a');
   if(k==='form')return arg==='account'?can('accounts','a'):can('txns','a');
   if(k==='tab'){const M={txns:'txns',invoices:'invoices',parties:'parties',items:'items',accounts:'accounts',reports:'txns'}[arg];return M?can(M,'v'):true}
+  if(k==='imp')return seeAll()&&can('txns','a');
+  if(k==='img')return can('txns','a');
   if(k==='rep'||k==='pick')return can('txns','v');
   return true;
 }
 const _md=menuDef;
 menuDef=function(){
   const g=_md();
+  {const a=g.find(x=>x.l==='المحاسبة');if(a){a.i.push(['تسجيل حوالة من صورة','img']);if(seeAll())a.i.push(['استيراد كشف حساب PDF','imp'])}}
   if(isMgr()){const a=g.find(x=>x.l==='الإدارة');if(a)a.i.splice(a.i.length-1,0,['الصلاحيات','tab:perms'])}
   return g.map(x=>({l:x.l,i:x.i.filter(([l,a])=>permOK(a))})).filter(x=>x.i.length);
 };
@@ -1612,6 +1615,309 @@ async function convertPf(id){
     closeSheet();toast(Object.keys(adv).length?'تم تسجيل البيع والدفعة المقدمة':'تم تسجيل البيع على حساب العميل');
   }catch(e){b.disabled=false;toast('تعذر التحويل')}
 }
+
+/* ---------- استيراد كشف حساب PDF ---------- */
+const nd=s=>String(s).replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[۰-۹]/g,d=>'۰۱۲۳۴۵۶۷۸۹'.indexOf(d)).replace(/٫/g,'.').replace(/٬/g,',');
+const IMP_DATE=/(\d{4})[-\/.](\d{1,2})[-\/.](\d{1,2})|(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{4}|\d{2})(?!\d)/;
+function impDate(s){
+  const m=IMP_DATE.exec(s);if(!m)return null;let y,mo,d;
+  if(m[1]){y=+m[1];mo=+m[2];d=+m[3]}else{d=+m[4];mo=+m[5];y=+m[6];if(y<100)y+=2000}
+  if(mo>12&&d<=12){const t=mo;mo=d;d=t}
+  if(mo<1||mo>12||d<1||d>31||y<2000||y>2100)return null;
+  return `${y}-${zz(mo)}-${zz(d)}`;
+}
+function impNum(s){
+  const t=nd(s).replace(/\s/g,'').replace(/[A-Za-z\u0600-\u06FF]/g,'');
+  if(!/^\(?[-+]?\d[\d,]*(\.\d+)?\)?-?$/.test(t))return null;
+  const neg=/^\(|^-|-$/.test(t),raw=t.replace(/[()+\-]/g,'').replace(/,/g,'');
+  if(raw.replace('.','').length>11)return null;
+  const v=parseFloat(raw);if(isNaN(v))return null;
+  return {v:neg?-v:v,dec:/[.,]/.test(t)};
+}
+function loadPdfJs(){
+  return new Promise((ok,no)=>{
+    if(window.pdfjsLib)return ok();
+    const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';
+    s.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';ok()};
+    s.onerror=()=>no(new Error('load'));document.head.appendChild(s);
+  });
+}
+async function pdfLines(buf){
+  const pdf=await pdfjsLib.getDocument({data:buf}).promise,lines=[];
+  for(let p=1;p<=pdf.numPages;p++){
+    const tc=await(await pdf.getPage(p)).getTextContent();
+    const its=tc.items.filter(i=>i.str&&i.str.trim()).map(i=>({s:i.str.trim(),x:i.transform[4],w:i.width||0,y:i.transform[5]}));
+    its.sort((a,b)=>b.y-a.y||a.x-b.x);let cur=null;
+    for(const it of its){if(cur&&Math.abs(cur.y-it.y)<=3)cur.c.push(it);else{cur={y:it.y,c:[it]};lines.push(cur)}}
+  }
+  lines.forEach(l=>{
+    l.c.sort((a,b)=>a.x-b.x);const m=[];
+    for(const c of l.c){const q=m[m.length-1];if(q&&c.x-(q.x+q.w)<1.5){q.s+=c.s;q.w=c.x+c.w-q.x}else m.push({...c})}
+    m.forEach(c=>{c.s=fixCell(c.s)});l.c=m;
+  });
+  return lines;
+}
+function fixCell(s){
+  if(/[\uFB50-\uFEFF]/.test(s))s=[...s].reverse().join('').replace(/[A-Za-z0-9.,:\/-]+/g,m=>[...m].reverse().join(''));
+  return s.normalize('NFKC');
+}
+const ROLE_RE=[['out',/مدين|debit|سحب|withdraw|صرف|خصم/i],['in',/دائن|ادئن|دائن|credit|ايداع|إيداع|deposit|قبض|إضافة/i],['bal',/رصيد|balance/i]];
+function impParse(lines){
+  let cols=null;const rows=[];let prevBal=null;
+  for(const l of lines){
+    const text=l.c.map(c=>c.s).join(' ');
+    if(!impDate(text)){
+      const hits=l.c.map(c=>({c,r:(ROLE_RE.find(([k,re])=>re.test(c.s.replace(/\s/g,'')))||[])[0]})).filter(h=>h.r);
+      if(hits.length>=2)cols=hits.map(h=>({r:h.r,x:h.c.x+h.c.w/2}));
+      continue;
+    }
+    let date=null;const nums=[],tx=[];
+    for(const c of l.c){
+      if(!date){const d=impDate(c.s);if(d){date=d;const rest=nd(c.s).replace(IMP_DATE,'').trim();if(rest&&!impNum(rest))tx.push({s:rest,x:c.x});continue}}
+      if(impDate(c.s)&&impNum(c.s)==null&&/^\D*\d{1,4}[-\/.]\d/.test(nd(c.s))&&nd(c.s).length<=12)continue;
+      const n=impNum(c.s);if(n)nums.push({...n,x:c.x+c.w/2});else tx.push({s:c.s,x:c.x});
+    }
+    if(!date)continue;
+    let pool=nums.filter(n=>n.dec);if(!pool.length)pool=nums.filter(n=>Math.abs(n.v)<1e9);
+    if(!pool.length)continue;
+    let dir=null,amt=0,bal=null;
+    if(cols){
+      for(const n of pool){
+        const col=cols.reduce((a,b)=>Math.abs(b.x-n.x)<Math.abs(a.x-n.x)?b:a);
+        if(col.r==='bal')bal=n.v;else if(Math.abs(n.v)>0&&!amt){amt=Math.abs(n.v);dir=col.r}
+      }
+    }
+    if(!amt){
+      const hasBal=pool.length>=2,body=hasBal?pool.slice(0,-1):pool;
+      if(hasBal)bal=pool[pool.length-1].v;
+      const nz=body.find(n=>n.v!==0);if(!nz)continue;amt=Math.abs(nz.v);
+      if(bal!=null&&prevBal!=null){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
+      if(!dir)dir=nz.v<0?'out':null;
+    }
+    if(bal!=null&&prevBal!=null&&amt){const dl=bal-prevBal;if(Math.abs(Math.abs(dl)-amt)<0.011)dir=dl>0?'in':'out'}
+    if(bal!=null)prevBal=bal;
+    const ar=tx.some(t=>/[\u0600-\u06FF]/.test(t.s));
+    tx.sort((a,b)=>ar?b.x-a.x:a.x-b.x);
+    const desc=tx.map(t=>t.s).join(' ').replace(/\s+/g,' ').trim();
+    if(!dir)dir=/ايداع|إيداع|deposit|credit|دائن|قبض/i.test(desc)?'in':'out';
+    rows.push({date,desc,amt:Math.round(amt*1000),dir});
+  }
+  return rows;
+}
+function openImport(){
+  if(!(seeAll()&&can('txns','a')))return;
+  if(!state.accounts.length)return toast('أنشئ حسابًا (خزينة أو مصرف) أولًا');
+  openSheet(`<h2>استيراد كشف حساب PDF</h2><div id="err"></div>
+  <p class="note">اختر الحساب الذي يخصه الكشف ثم ملف PDF. تُقرأ الحركات داخل جهازك ولا يُرفع الملف إلى أي مكان، وتراجعها قبل الاستيراد.</p>
+  ${fld('imp-acc','الحساب',`<select id="imp-acc">${state.accounts.filter(a=>a.active!==false).map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (${a.cur})</option>`).join('')}</select>`)}
+  ${fld('imp-file','ملف الكشف (PDF)',`<input id="imp-file" type="file" accept="application/pdf,.pdf">`)}
+  <div id="imp-out"></div><div class="actions"><button class="btn ghost" data-act="close">إغلاق</button></div>`);
+}
+async function impRead(file){
+  const out=$('#imp-out');out.innerHTML='<p class="note">جارٍ قراءة الملف…</p>';
+  try{await loadPdfJs()}catch(e){out.innerHTML='';return setErr('تعذر تحميل قارئ PDF. تأكد من اتصال الإنترنت وأعد المحاولة.')}
+  let lines;
+  try{lines=await pdfLines(await file.arrayBuffer())}catch(e){out.innerHTML='';return setErr('تعذر فتح الملف. تأكد أنه PDF سليم وغير محمي بكلمة مرور.')}
+  const rows=impParse(lines),acc=state.accounts.find(a=>a.id===gv('imp-acc'));
+  if(!rows.length){
+    out.innerHTML=`<div class="panel"><h3>لم أجد حركات</h3><p class="note">قد يكون الملف صورة ممسوحة (غير نصي)، أو بتنسيق غير مألوف. أرسل لي نموذجًا منه في المحادثة لأضبط القارئ على بنكك.</p><details><summary>النص المستخرج</summary><pre style="white-space:pre-wrap;direction:ltr;font-size:12px;max-height:200px;overflow:auto">${esc(lines.slice(0,40).map(l=>l.c.map(c=>c.s).join(' | ')).join('\n')||'(لا يوجد نص)')}</pre></details></div>`;return;
+  }
+  const have={};for(const t of active())if(t.accountId===acc.id&&(t.type==='receipt'||t.type==='payment')){const k=t.date+'|'+(t.type==='receipt'?'in':'out')+'|'+t.amt;have[k]=(have[k]||0)+1}
+  const seen={};
+  rows.forEach(r=>{const k=r.date+'|'+r.dir+'|'+r.amt;seen[k]=(seen[k]||0)+1;r.dup=(have[k]||0)>=seen[k]});
+  state.imp={acc:acc.id,rows};
+  const ps=state.parties.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  const nd1=rows.filter(r=>r.dup).length;
+  out.innerHTML=`<div class="panel" style="margin-top:10px"><h3>تمت قراءة ${rows.length} حركة${nd1?` (${nd1} منها مسجّلة سابقًا ومُلغاة التحديد)`:''}</h3>
+  <p class="note">راجع كل سطر: الاتجاه والمبلغ والتصنيف. إن اخترت عميلًا أو موردًا يُسجَّل تسديدًا له، وإلا يُسجَّل «إيراد مباشر» للقبض و«مصروف» للصرف.</p>
+  <div class="grid2">${fld('imp-cat','بند المصروف الافتراضي',`<select id="imp-cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>`)}<div class="f"><label>إجراءات سريعة</label><div class="actions" style="margin:0"><button class="btn ghost" data-act="impSwap">عكس الاتجاه للكل</button><button class="btn ghost" data-act="impAll">تحديد/إلغاء الكل</button></div></div></div>
+  <div class="tbl" style="max-height:48vh;overflow:auto"><table><tr><th></th><th>التاريخ</th><th>البيان</th><th>الاتجاه</th><th>المبلغ</th><th>التصنيف</th></tr>${rows.map((r,i)=>`<tr><td><input type="checkbox" data-ir="${i}" ${r.dup?'':'checked'} style="width:18px;height:18px"></td><td><input type="date" id="ir-d-${i}" value="${r.date}" style="min-width:130px"></td><td><input id="ir-n-${i}" value="${esc(r.desc)}" style="min-width:170px"></td><td><select id="ir-t-${i}"><option value="in" ${r.dir==='in'?'selected':''}>قبض</option><option value="out" ${r.dir==='out'?'selected':''}>صرف</option></select></td><td><input id="ir-a-${i}" inputmode="decimal" value="${r.amt/1000}" style="width:100px"></td><td><select id="ir-p-${i}" style="min-width:130px"><option value="">تلقائي</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select></td></tr>`).join('')}</table></div>
+  <div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn" id="impGo" data-act="impGo">استيراد المحدد إلى ${esc(acc.name)}</button></div></div>`;
+  sheet().classList.add('wide');
+}
+document.addEventListener('change',e=>{if(e.target.id==='imp-file'&&e.target.files[0])impRead(e.target.files[0]);if(e.target.id==='imp-acc'){const o=$('#imp-out');if(o)o.innerHTML=''}});
+ACT.imp=()=>openImport();
+ACT.impSwap=()=>document.querySelectorAll('[id^="ir-t-"]').forEach(s=>{s.value=s.value==='in'?'out':'in'});
+ACT.impAll=()=>{const c=[...document.querySelectorAll('[data-ir]')],on=c.some(x=>!x.checked);c.forEach(x=>x.checked=on)};
+ACT.impGo=async()=>{
+  const im=state.imp;if(!im)return;const acc=state.accounts.find(a=>a.id===im.acc);
+  const sel=[...document.querySelectorAll('[data-ir]')].filter(c=>c.checked).map(c=>+c.dataset.ir);
+  if(!sel.length)return toast('لم تحدد أي حركة');
+  const items=[];
+  for(const i of sel){
+    const date=gv('ir-d-'+i),amt=toMilli(gv('ir-a-'+i));
+    if(!date||!(amt>0))return toast(`السطر ${i+1}: تاريخ أو مبلغ غير صحيح`);
+    items.push({date,amt,dir:gv('ir-t-'+i),note:gv('ir-n-'+i),party:gv('ir-p-'+i)});
+  }
+  const cat=gv('imp-cat'),btn=$('#impGo');btn.disabled=true;let n=0;
+  try{
+    for(const x of items){
+      const type=x.dir==='in'?'receipt':'payment',seq=await nextNo(type);
+      const t={type,cur:acc.cur,amt:x.amt,date:x.date,accountId:acc.id,note:x.note,by:state.uid,at:Date.now(),status:'ok',seq,no:TYPES[type].p+'-'+String(seq).padStart(4,'0'),src:'import'};
+      if(x.party){t.purpose='settle';t.partyId=x.party}else if(type==='receipt')t.purpose='income';else{t.purpose='expense';t.category=cat}
+      await state.db.doc('txns/'+uid8()).set(t);n++;btn.textContent=`جارٍ الاستيراد ${n}/${items.length}`;
+    }
+    state.imp=null;closeSheet();toast(`تم استيراد ${n} حركة`);
+  }catch(e){btn.disabled=false;toast(`توقف الاستيراد بعد ${n} حركة. راجع الحركات قبل إعادة المحاولة.`)}
+};
+
+/* ---------- تسجيل حوالة من صورة + تعديل السند ---------- */
+function ocrParse(text){
+  const t=nd(text||''),o={};
+  const d=impDate(t);if(d)o.date=d;
+  const ref=/(?:رقم\s*المرجع|المرجع|رقم\s*العملية|رقم\s*الحوالة|reference|ref\.?|transaction\s*(?:id|no))[^A-Za-z0-9]{0,6}([A-Za-z0-9\-]{5,})/i.exec(t);if(ref)o.ref=ref[1];
+  const kw=/(?:المبلغ|قيمة|amount|total|الاجمالي|الإجمالي)[^0-9\-]{0,12}([\d][\d,]*(?:\.\d+)?)/i.exec(t);
+  if(kw)o.amt=parseFloat(kw[1].replace(/,/g,''));
+  else{const nums=[...t.matchAll(/\d[\d,]*\.\d{1,3}/g)].map(m=>parseFloat(m[0].replace(/,/g,''))).filter(v=>v>0);if(nums.length)o.amt=Math.max(...nums)}
+  if(/USD|\$|دولار/i.test(t))o.cur='USD';else if(/LYD|د\.?\s?ل|دينار/i.test(t))o.cur='LYD';
+  return o;
+}
+async function loadOcr(){
+  if(window.Tesseract)return;
+  await new Promise((ok,no)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js';s.onload=ok;s.onerror=()=>no(new Error('ocr'));document.head.appendChild(s)});
+}
+async function shrinkImage(file){
+  const bm=await createImageBitmap(file),k=Math.min(1,1600/Math.max(bm.width,bm.height));
+  const c=document.createElement('canvas');c.width=Math.round(bm.width*k);c.height=Math.round(bm.height*k);
+  c.getContext('2d').drawImage(bm,0,0,c.width,c.height);
+  return new Promise(ok=>c.toBlob(b=>ok({blob:b,url:URL.createObjectURL(b)}),'image/jpeg',0.82));
+}
+const IMCSS=`<style>.imgwrap{display:grid;grid-template-columns:1fr;gap:14px}.imgbox{background:#f3f4f6;border:1px solid var(--line);border-radius:8px;padding:8px;text-align:center}.imgbox img{max-width:100%;max-height:260px;cursor:zoom-in}.imgbox img.zoom{max-height:none;cursor:zoom-out}.sug{border-color:#d6a329!important;background:#fffbea!important}.live{background:#eef2f7;border-radius:6px;padding:10px 12px;font-size:14px;margin:10px 0}.live.warn{background:#fff4d6}.live.bad{background:#fde8e4}@media(min-width:900px){.imgwrap{grid-template-columns:1fr 1fr}.imgbox img{max-height:62vh}}</style>`;
+function imgLive(){
+  const s=sheet();if(!s.querySelector('#im-amt'))return;
+  const dir=rv('imdir')||'in',acc=state.accounts.find(a=>a.id===gv('im-acc'));
+  const amt=toMilli(gv('im-amt')),date=gv('im-date'),w=[];let bad=false;
+  if(!(amt>0)){w.push('المبلغ غير مكتوب');bad=true}
+  if(!date){w.push('التاريخ غير مكتوب');bad=true}else{
+    if(date>today()){w.push('التاريخ في المستقبل')}
+    else if((new Date(today())-new Date(date))/864e5>60)w.push('التاريخ أقدم من 60 يومًا')}
+  if(acc&&amt>0&&date){
+    const dup=active().some(t=>t.accountId===acc.id&&t.date===date&&t.amt===amt&&t.type===(dir==='in'?'receipt':'payment'));
+    if(dup)w.push('توجد حركة بنفس الحساب والتاريخ والمبلغ مسجّلة سابقًا');
+    if(dir==='out'&&accBalance(acc)<amt)w.push('الرصيد الحالي للحساب أقل من المبلغ');
+  }
+  const hint=s.dataset.ocrcur;if(hint&&acc&&hint!==acc.cur)w.push(`الصورة تبدو بعملة ${hint} والحساب بعملة ${acc.cur}`);
+  const el=s.querySelector('#im-live');
+  el.className='live'+(bad?' bad':w.length?' warn':'');
+  el.innerHTML=`<b>${dir==='in'?'قبض':'صرف'} ${amt>0&&acc?money(amt,acc.cur):'—'}</b> ${dir==='in'?'إلى':'من'} ${esc(acc?acc.name:'')} بتاريخ ${esc(date||'—')}${acc&&amt>0?`<br>رصيد الحساب بعد الحركة: <b>${money(accBalance(acc)+(dir==='in'?amt:-amt),acc.cur)}</b>`:''}${w.length?`<ul style="margin:6px 0 0;padding-inline-start:18px">${w.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}`;
+}
+function openImgTx(){
+  if(!can('txns','a'))return;
+  if(!state.accounts.length)return toast('أنشئ حسابًا (خزينة أو مصرف) أولًا');
+  state.im=null;
+  openSheet(`${IMCSS}<h2>تسجيل حوالة من صورة</h2><div id="err"></div>
+  ${fld('im-file','صورة الحوالة أو الإشعار',`<input id="im-file" type="file" accept="image/*">`)}
+  <div id="im-body"></div><div class="actions"><button class="btn ghost" data-act="close">إغلاق</button></div>`);
+}
+async function imgPicked(file){
+  const body=$('#im-body');body.innerHTML='<p class="note">جارٍ تجهيز الصورة…</p>';
+  let sm;try{sm=await shrinkImage(file)}catch(e){body.innerHTML='';return setErr('تعذر قراءة الصورة. جرّب صورة أخرى.')}
+  state.im={blob:sm.blob};
+  const accs=state.accounts.filter(a=>a.active!==false),ps=state.parties.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  sheet().classList.add('wide');
+  body.innerHTML=`<div class="imgwrap"><div class="imgbox"><img id="im-img" src="${sm.url}" alt="صورة الحوالة"><p class="note" id="im-ocr">جارٍ قراءة الصورة تلقائيًا… يمكنك الكتابة الآن دون انتظار.</p></div><div>
+  <div class="f"><label>نوع الحركة</label>${seg('imdir',[['in','قبض (وارد إلينا)'],['out','صرف (صادر منا)']],'in')}</div>
+  ${fld('im-acc','الحساب',`<select id="im-acc">${accs.map(a=>`<option value="${esc(a.id)}">${esc(a.name)} (${a.cur})</option>`).join('')}</select>`)}
+  <div class="grid2">${fld('im-date','التاريخ',`<input id="im-date" type="date" value="${today()}">`)}${fld('im-amt','المبلغ',`<input id="im-amt" inputmode="decimal" placeholder="0.000">`)}</div>
+  ${fld('im-party','العميل / المورد (اختياري)',`<select id="im-party"><option value="">بدون — إيراد مباشر أو مصروف</option>${ps.map(p=>`<option value="${esc(p.id)}">${esc(p.name)}</option>`).join('')}</select>`)}
+  ${fld('im-cat','بند المصروف (عند الصرف بدون طرف)',`<select id="im-cat">${CATS.map(c=>`<option>${c}</option>`).join('')}</select>`)}
+  ${fld('im-ref','رقم المرجع',`<input id="im-ref" dir="ltr">`)}
+  ${fld('im-note','البيان',`<input id="im-note" placeholder="اسم المرسل / الغرض">`)}
+  <div id="im-live" class="live"></div>
+  <details id="im-raw" style="display:none"><summary>النص المقروء من الصورة</summary><pre style="white-space:pre-wrap;font-size:12px"></pre></details>
+  <div class="actions"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn" id="imSave" data-act="imSave">تسجيل الحركة وحفظ الصورة</button></div></div></div>`;
+  imgLive();
+  try{
+    await loadOcr();
+    const w=await Tesseract.createWorker('ara+eng');
+    const r=await w.recognize(sm.blob);await w.terminate();
+    const o=ocrParse(r.data.text),s=sheet(),mark=(id,v)=>{const e=s.querySelector('#'+id);if(e&&!e.dataset.touched&&v!=null&&v!==''){e.value=v;e.classList.add('sug')}};
+    if(o.date)mark('im-date',o.date);if(o.amt)mark('im-amt',o.amt);if(o.ref)mark('im-ref',o.ref);if(o.ref)mark('im-note','حوالة رقم '+o.ref);
+    if(o.cur){s.dataset.ocrcur=o.cur;const a=state.accounts.find(x=>x.cur===o.cur&&x.active!==false);if(a&&!s.querySelector('#im-acc').dataset.touched)s.querySelector('#im-acc').value=a.id}
+    const raw=s.querySelector('#im-raw');if(raw){raw.style.display='';raw.querySelector('pre').textContent=r.data.text}
+    const st=s.querySelector('#im-ocr');if(st)st.textContent='تمت القراءة. الحقول المظللة بالأصفر مقترحة من الصورة، تأكد منها قبل التسجيل.';
+    imgLive();
+  }catch(e){const st=sheet().querySelector('#im-ocr');if(st)st.textContent='تعذرت القراءة التلقائية. اكتب البيانات من الصورة يدويًا.'}
+}
+document.addEventListener('change',e=>{if(e.target.id==='im-file'&&e.target.files[0])imgPicked(e.target.files[0])});
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('im-')){e.target.dataset.touched='1';e.target.classList.remove('sug');imgLive()}});
+document.addEventListener('change',e=>{if(e.target.id&&e.target.id.startsWith('im-')&&e.target.id!=='im-file'){e.target.dataset.touched='1';imgLive()}if(e.target.name==='imdir')imgLive()});
+document.addEventListener('click',e=>{if(e.target.id==='im-img')e.target.classList.toggle('zoom')});
+ACT.img=()=>openImgTx();
+ACT.imSave=async()=>{
+  const btn=$('#imSave'),dir=rv('imdir')||'in',acc=state.accounts.find(a=>a.id===gv('im-acc')),amt=toMilli(gv('im-amt')),date=gv('im-date');
+  if(!acc||!(amt>0)||!date||!state.im)return setErr('أكمل الحساب والتاريخ والمبلغ.');
+  const live=sheet().querySelector('#im-live');
+  if(live.classList.contains('warn')&&btn.dataset.warn!=='1'){btn.dataset.warn='1';btn.textContent='راجعت التنبيهات — تسجيل';return}
+  btn.disabled=true;setErr('');
+  const type=dir==='in'?'receipt':'payment',id=uid8(),path=`${id}.jpg`;
+  try{
+    const up=await sb.storage.from('receipts').upload(path,state.im.blob,{contentType:'image/jpeg'});
+    if(up.error)throw up.error;
+    const seq=await nextNo(type),party=gv('im-party');
+    const t={type,cur:acc.cur,amt,date,accountId:acc.id,note:[gv('im-note'),gv('im-ref')&&!gv('im-note').includes(gv('im-ref'))?'مرجع '+gv('im-ref'):''].filter(Boolean).join(' · '),by:state.uid,at:Date.now(),status:'ok',seq,no:TYPES[type].p+'-'+String(seq).padStart(4,'0'),src:'image',img:path};
+    if(party){t.purpose='settle';t.partyId=party}else if(type==='receipt')t.purpose='income';else{t.purpose='expense';t.category=gv('im-cat')}
+    await state.db.doc('txns/'+id).set(t);
+    state.im=null;closeSheet();toast('تم تسجيل الحركة وحفظ الصورة');
+  }catch(e){btn.disabled=false;setErr('تعذر الحفظ. تأكد من تشغيل ملف التخزين في قاعدة البيانات ثم أعد المحاولة.')}
+};
+async function showTxImg(id){
+  const t=state.txns.find(x=>x.id===id);if(!t||!t.img)return;
+  const r=await sb.storage.from('receipts').createSignedUrl(t.img,300);
+  if(r.error||!r.data)return toast('تعذر فتح الصورة');
+  openSheet(`${IMCSS}<h2>صورة الحوالة · ${esc(t.no)}</h2><div class="imgbox"><img id="im-img" src="${esc(r.data.signedUrl)}" alt="الصورة المرفقة"></div><div class="actions" style="margin-top:12px"><button class="btn ghost" data-act="close">إغلاق</button></div>`);
+}
+ACT.txImg=id=>showTxImg(id);
+/* تعديل سند قبض/صرف بعد تسجيله مع سجل بالتغييرات */
+const editable=t=>t&&(t.type==='receipt'||t.type==='payment')&&t.status!=='void'&&can('txns','e');
+const _txDetail=txDetail;
+txDetail=function(id){
+  _txDetail(id);const t=state.txns.find(x=>x.id===id);if(!t)return;
+  let h='';
+  if(t.img)h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="txImg:${esc(id)}">عرض صورة الحوالة المرفقة</button>`;
+  if(editable(t))h+=`<button class="btn ghost" style="width:100%;margin-top:10px" data-act="txEdit:${esc(id)}">تعديل السند</button>`;
+  if(t.edits&&t.edits.length)h+=`<p class="note" style="margin-top:8px">عُدّل ${t.edits.length} مرة، آخرها بواسطة ${esc(staffName(t.edits[t.edits.length-1].by))}</p>`;
+  if(h)sheet().insertAdjacentHTML('beforeend',h);
+};
+function openTxEdit(id){
+  const t=state.txns.find(x=>x.id===id);if(!editable(t))return;
+  const accs=state.accounts.filter(a=>a.cur===t.cur),ps=state.parties.slice().sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  openSheet(`<h2>تعديل ${TYPES[t.type].n} ${esc(t.no)}</h2><div id="err"></div><p class="note">تُسجَّل القيم القديمة في سجل التعديلات.</p>
+  <div class="grid2">${fld('ed-date','التاريخ',`<input id="ed-date" type="date" value="${esc(t.date)}">`)}${fld('ed-amt',`المبلغ (${CUR[t.cur].s})`,`<input id="ed-amt" inputmode="decimal" value="${t.amt/1000}">`)}</div>
+  ${fld('ed-acc','الحساب',`<select id="ed-acc">${accs.map(a=>`<option value="${esc(a.id)}" ${a.id===t.accountId?'selected':''}>${esc(a.name)}</option>`).join('')}</select>`)}
+  ${t.purpose==='settle'?fld('ed-party','العميل / المورد',`<select id="ed-party">${ps.map(p=>`<option value="${esc(p.id)}" ${p.id===t.partyId?'selected':''}>${esc(p.name)}</option>`).join('')}</select>`):''}
+  ${t.purpose==='expense'?fld('ed-cat','بند المصروف',`<select id="ed-cat">${CATS.map(c=>`<option ${c===t.category?'selected':''}>${c}</option>`).join('')}</select>`):''}
+  ${fld('ed-note','البيان',`<input id="ed-note" value="${esc(t.note||'')}">`)}
+  <div id="ed-live" class="live"></div>
+  <div class="actions"><button class="btn ghost" data-act="close">إلغاء</button><button class="btn" id="edSave" data-act="txEditSave:${esc(id)}">حفظ التعديل</button></div>`);
+  edLive(id);
+}
+function edLive(id){
+  const t=state.txns.find(x=>x.id===id),el=$('#ed-live');if(!t||!el)return;
+  const amt=toMilli(gv('ed-amt')),ch=[];
+  if(gv('ed-date')!==t.date)ch.push(`التاريخ: ${t.date} ← ${gv('ed-date')}`);
+  if(amt!==t.amt)ch.push(`المبلغ: ${fmt(t.amt,t.cur)} ← ${fmt(amt,t.cur)}`);
+  if(gv('ed-acc')!==t.accountId)ch.push(`الحساب: ${accName(t.accountId)} ← ${accName(gv('ed-acc'))}`);
+  if(sheet().querySelector('#ed-party')&&gv('ed-party')!==t.partyId)ch.push(`الطرف: ${partyName(t.partyId)} ← ${partyName(gv('ed-party'))}`);
+  el.className='live'+(amt>0?'':' bad');
+  el.innerHTML=amt>0?(ch.length?'<b>التغييرات:</b><ul style="margin:6px 0 0;padding-inline-start:18px">'+ch.map(x=>`<li>${esc(x)}</li>`).join('')+'</ul>':'لا تغييرات بعد.'):'المبلغ غير صحيح';
+}
+document.addEventListener('input',e=>{if(e.target.id&&e.target.id.startsWith('ed-')){const b=$('#edSave');if(b)edLive(b.dataset.act.split(':')[1])}});
+document.addEventListener('change',e=>{if(e.target.id&&e.target.id.startsWith('ed-')){const b=$('#edSave');if(b)edLive(b.dataset.act.split(':')[1])}});
+ACT.txEdit=id=>openTxEdit(id);
+ACT.txEditSave=async id=>{
+  const t=state.txns.find(x=>x.id===id);if(!editable(t))return;
+  const amt=toMilli(gv('ed-amt')),date=gv('ed-date');
+  if(!(amt>0)||!date)return setErr('تأكد من التاريخ والمبلغ.');
+  if(t.invoiceId){const sl=state.txns.find(x=>x.id===t.invoiceId);if(sl&&amt>saleRemaining(sl)+t.amt)return setErr('المبلغ أكبر من المتبقي على الفاتورة المرتبطة.')}
+  const n={date,amt,accountId:gv('ed-acc'),note:gv('ed-note')};
+  if(t.purpose==='settle')n.partyId=gv('ed-party');if(t.purpose==='expense')n.category=gv('ed-cat');
+  const old={};for(const k of Object.keys(n))if(n[k]!==t[k])old[k]=t[k]===undefined?null:t[k];
+  if(!Object.keys(old).length)return closeSheet();
+  const btn=$('#edSave');btn.disabled=true;
+  try{await state.db.doc('txns/'+id).update({...n,edits:(t.edits||[]).concat([{at:Date.now(),by:state.uid,old}])});closeSheet();toast('تم حفظ التعديل')}
+  catch(e){btn.disabled=false;setErr('تعذر الحفظ.')}
+};
 
 </script>
 </body>

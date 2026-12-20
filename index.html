@@ -422,6 +422,34 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#2d5483;box-shado
 @media(max-width:560px){#sheet:has(>.f){width:100%;max-width:100%!important;column-gap:10px}#sheet:has(>.f)>.actions .btn{flex:1;min-width:0}}
 #sheet:has(>.f){padding-bottom:0!important}
 
+/* ===== العروض الفنية والمالية ===== */
+.obox{grid-column:1/-1;background:rgba(255,255,255,.6);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin:6px 0 10px}
+.obox .sec-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.obox .row{display:flex;gap:6px;flex-wrap:wrap}
+.ocard{border:1px dashed #b9c4d3;border-radius:12px;padding:10px 12px;margin-bottom:10px;background:rgba(255,255,255,.55)}
+.og{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:2px 12px}
+.osr{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-bottom:1px solid #e6ebf1}
+.osr>input{margin-top:5px;width:18px;height:18px;flex:none}
+.osr details{flex:1;min-width:0}.osr summary{cursor:pointer;font-weight:600;padding:2px 0}
+.oline{display:grid;grid-template-columns:150px 1fr 70px 120px 76px auto;gap:6px;margin-bottom:8px;align-items:center}
+@media(max-width:780px){.oline{grid-template-columns:1fr 1fr 1fr}.oline select:first-child,.oline input:nth-child(2){grid-column:1/-1}.oline button{grid-column:1/-1}}
+.paper .ometa{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;margin:6px 0;font-size:13.5px}
+.paper .obdg{background:#fff4d6;color:#7a5a00;border-radius:4px;padding:1px 10px;font-weight:700}
+.paper h4.osec{font-size:16px;margin:18px 0 6px;color:#14294a;border-bottom:2px solid #b08a3a;padding-bottom:2px;page-break-after:avoid}
+.paper h5{font-size:14px;margin:10px 0 4px;color:#1b3556;page-break-after:avoid}
+.paper .obl{margin:4px 0 6px;padding-inline-start:20px}
+.paper .otb{width:100%;border-collapse:collapse;margin:6px 0;font-size:13px}
+.paper .otb th,.paper .otb td{border:1px solid #cfcfcf;padding:5px 8px;text-align:start;vertical-align:top}
+.paper .otb th{background:#f1f1f1;text-align:center}
+.paper .otb .c{text-align:center}.paper .otb .n{text-align:center;white-space:nowrap}
+.paper .otb tr{page-break-inside:avoid}
+.paper .otb .ft td{background:#f6f2e7}
+.paper .tbd{color:#8a6d1f;font-weight:600}
+.paper .owords,.paper .onote{font-size:13px;margin:4px 0}
+.paper .ocl{margin:8px 0}
+#sheet input[type=checkbox],#sheet input[type=radio]{width:18px!important;height:18px;flex:none}
+.oline input,.oline select{min-width:0}
+
 </style>
 
 
@@ -601,7 +629,7 @@ async function authSubmit(){
 async function start(user){
   state.uid=user.id;state.email=user.email;state.meta=user.user_metadata||{};
   state.db=makeDb();
-  ['accounts','parties','txns','staff','requests','proformas','settings','items','employees'].forEach(sub);
+  ['accounts','parties','txns','staff','requests','proformas','settings','items','employees','offers'].forEach(sub);
   setTimeout(()=>{if(!ready())bootMsg('التحميل يستغرق وقتًا أطول من المعتاد. تحقق من الاتصال، وإن استمر فراجع إعدادات قاعدة البيانات.')},12000);
 }
 (async function(){
@@ -2192,7 +2220,7 @@ ACT.reset3=async()=>{
   const now=Date.now(),L=ACT.reset3.lock||0;
   if(now<L)return setErr('محاولات خاطئة كثيرة. انتظر دقيقة ثم أعد المحاولة.');
   const btn=$('#rsGo');btn.disabled=true;
-  const snap=JSON.stringify(Object.fromEntries([['at',new Date().toISOString()]].concat(['accounts','parties','txns','proformas','staff','settings','items','employees'].map(k=>[k,state[k]]))));
+  const snap=JSON.stringify(Object.fromEntries([['at',new Date().toISOString()]].concat(['accounts','parties','txns','proformas','staff','settings','items','employees','offers'].map(k=>[k,state[k]||[]]))));
   const r=await sb.rpc('reset_all',{code});
   if(r.error){
     btn.disabled=false;ACT.reset3.n=(ACT.reset3.n||0)+1;
@@ -2321,6 +2349,335 @@ ACT.ledger=()=>openLedger();
   new MutationObserver(()=>{if(!pend){pend=true;requestAnimationFrame(run)}}).observe(document.body,{childList:true,subtree:true});
   run();
 })();
+const OF_DEF_SECS=[{"k": "sefa", "t": "المواصفات والمعايير الفنية", "on": true, "b": "سيتم تصميم التجهيزات وتنفيذها وفق المواصفات والمعايير الفنية ذات الصلة الصادرة عن جمعية مصنعي المعدات والأثاث العلمي الأمريكية (SEFA – Scientific Equipment and Furniture Association)، مع مراعاة ما يلي:\n• اختيار مواد تصنيع مناسبة لطبيعة الاستخدام المخبري ومقاوِمة للمواد الكيميائية.\n• توفير أسطح عمل مخبرية عالية الجودة ومناسبة للتطبيقات العملية.\n• استخدام هياكل معدنية متينة للبنشات ذات تشطيب وطلاء كهروستاتيكي.\n• توفير وحدات تخزين علوية وسفلية مصنّعة من ألواح MDF لتنظيم الأدوات والمستلزمات المخبرية.\n• مراعاة متطلبات السلامة المهنية وسهولة الحركة والوصول إلى مناطق العمل.\n• تحقيق الاستغلال الأمثل للمساحة المتاحة داخل المعمل."}, {"k": "vision", "t": "الرؤية العامة للمشروع", "on": true, "b": "تعتمد رؤيتنا في هذا المشروع على تقديم منظومة متكاملة من الأثاث والتجهيزات المخبرية، ونحرص على تحقيق التوازن بين المساحات، وتوفير وحدات التخزين المناسبة، وضمان سهولة الحركة والاستخدام، بما يسهم في تهيئة بيئة تعليمية وعملية آمنة ومنظمة."}, {"k": "mat", "t": "مواصفات الخامات المعتمدة", "on": true, "b": "لضمان أعلى معايير الجودة والاستدامة داخل البيئة المعملية، تعتمد شركة المعتمد الدولي على خامات هندسية متطورة ومتوافقة مع المعايير الأمريكية لأثاث المعامل وتجهيزاتها (SEFA).\nوعليه، يسرّنا تزويدكم بالمواصفات الفنية للخامات المعتمدة في تصنيع المعمل وتجهيزه، وذلك على النحو التالي:"}, {"k": "m_frames", "t": "الهياكل المعدنية للبنشات المعملية", "on": true, "g": "mat", "b": "• صلابة هيكلية فائقة: تتمتع القطاعات المعدنية بقدرة استثنائية على تحمل الأحمال والأوزان الثقيلة لمعدات المختبرات وأجهزتها دون حدوث أي تقوس أو انحناء مع مرور الوقت.\n• مقاومة الاحتكاك والصدمات الميكانيكية: تمتاز الهياكل بصلابة عالية تضمن عمراً افتراضياً طويلاً، وتوفر ثباتاً واتزاناً لأسطح العمل، مما يحدّ من الاهتزازات أثناء إجراء التجارب الدقيقة."}, {"k": "m_powder", "t": "نظام طلاء البودرة الكهروستاتيكي الحراري (Electrostatic Powder Coating)", "on": true, "g": "mat", "b": "• عزل وحماية شاملة من الصدأ والتآكل: يشكّل الطلاء المعالَج حرارياً داخل الأفران طبقة عازلة متجانسة تحمي الأسطح المعدنية من التآكل وتأثيرات الرطوبة العالية.\n• صمود كيميائي عالٍ: يقاوم السطح المطلي التأثيرات المباشرة للمواد الكيميائية والأبخرة المتصاعدة داخل المختبرات.\n• سهولة التعقيم ومراعاة البيئة: يوفر سطحاً ناعماً أملسَ سهل التنظيف والتعقيم، عالي المقاومة للخدش، ويُعد خياراً صديقاً للبيئة لخلوّه من المذيبات العضوية المتطايرة."}, {"k": "m_sinks", "t": "أحواض الغسيل والتفريغ من البولي بروبيلين (Polypropylene – PP)", "on": true, "g": "mat", "b": "• مقاومة كيميائية عالية: يتمتع بخمول كيميائي يجعله مقاوماً لمعظم الأحماض والقلويات والمحاليل المستخدمة في المختبرات التعليمية.\n• متانة ميكانيكية ومرونة عالية: يوفر مقاومة عالية للتصدع والشروخ والكسر عند التعرض للصدمات المفاجئة، مقارنة بالمواد التقليدية (كالخزف والسيراميك).\n• ثبات حراري وعزل تام للرطوبة: يمتاز بخفة الوزن وقدرة جيدة على تحمل التغيرات المفاجئة في درجات حرارة السوائل المسكوبة، مع انعدام امتصاص السوائل أو تسريبها."}, {"k": "m_taps", "t": "صنابير المياه المعملية المصنّعة من السبائك النحاسية", "on": true, "g": "mat", "b": "• مقاومة عالية للتكلس والأكسدة: سبيكة نحاسية مخصصة للعمل الشاق، لا تصدأ وتحدّ من تراكم الترسبات الملحية، مما يجعلها مناسبة للتعرض المتواصل لتدفق المياه.\n• صلابة تشغيلية عالية: صمامات ميكانيكية صلبة مصممة لتحمل الإجهاد التشغيلي اليومي الناتج عن الفتح والإغلاق المتكرر من قِبل الطلاب والكوادر التدريسية.\n• خصائص صحية مضادة للبكتيريا: تتمتع سبائك النحاس بخصائص طبيعية تحدّ من نمو الميكروبات والبكتيريا على أسطحها، مما يساعد في الحفاظ على نظافة المياه المتدفقة."}, {"k": "m_storage", "t": "وحدات التخزين العلوية والسفلية", "on": false, "g": "mat", "b": "• تُصنَّع وحدات التخزين العلوية والسفلية من ألواح MDF، .\n• تقتصر الهياكل المعدنية المطلية كهروستاتيكياً (البندان 1 و2) على هياكل البنشات وحواملها، ولا تشمل وحدات التخزين."}, {"k": "m_table", "t": "المواصفات الفنية لخامة البولي فينيل", "on": true, "g": "mat", "nonum": true, "b": "|الخاصية الفنية|القيمة / الوصف القياسي\n|المقاومة الكيميائية|مقاومة فائقة للأحماض، القلويات، المحاليل الملحية، والمواد المسببة للتآكل.\n|مقاومة الرطوبة|عزل تام للمياه بنسبة امتصاص تقارب 0% (Waterproof).\n|مقاومة الحريق|مادة ذاتية الإطفاء (Self-extinguishing) ولا تساعد على انتشار أو استمرار اللهب.\n|المتانة الميكانيكية|مقاومة عالية للخدش، الاحتكاك، والإجهاد الميكانيكي المباشر.\n|الخصائص الصحية|سطح غير مسامي مضاد لنمو البكتيريا والفطريات، وقابل للتعقيم المستمر دون تلف.\n|العزل|عزل كهربائي ممتاز، مع استقرار حراري وتوصيل حراري منخفض.\n|الكثافة النوعية|تتراوح بين 1.35 - 1.45 جم/سم³ (تضمن استقراراً هيكلياً عالياً).\nتُعد خامة البولي فينيل من اللدائن الهندسية عالية الكثافة والصلابة، وتتميز بسطح غير مسامي يوفر مقاومة فائقة للأحماض، والمواد الكيميائية، والرطوبة المطلقة. كما أنها مادة ذاتية الإطفاء ومضادة لنمو البكتيريا والفطريات، مما يمنحها متانة ميكانيكية وعمراً افتراضياً طويلاً لا يتأثر بالتآكل أو الصدأ، ويجعلها الخيار الأمثل للبيئات التشغيلية والمعملية التي تتطلب معايير صارمة للسلامة والتعقيم المستمر."}];
+const OF_TERMS={"time": "تُحدَّد مدة التجهيز والتوريد بعد اعتماد العرض النهائي والمقاسات والمواصفات، وبدء سريان التعاقد واستلام الدفعة المقدمة.", "wcover": "يشمل الضمان إصلاح أو استبدال أي جزء من التجهيزات في حال وجود عيب مصنعي أو خلل في المواد أو التنفيذ، دون أي تكلفة إضافية على العميل، شريطة أن يكون الاستخدام في الظروف الاعتيادية، وألّا يُجرى أي تعديل أو صيانة من جهة غير معتمدة من شركة المعتمد الدولي.", "wexcl": "لا يشمل الضمان الأعطال أو الأضرار الناتجة عن سوء الاستعمال أو الحوادث أو الكوارث الطبيعية أو الإهمال أو أي تدخل من طرف آخر.", "wfree": "تلتزم شركة المعتمد الدولي بتقديم خدمات ما بعد البيع مجاناً خلال فترة الضمان فيما يتعلق بالصيانة الدورية والعيوب المغطاة بالضمان.", "wafter": "تلتزم شركة المعتمد الدولي بعد انتهاء فترة الضمان بتوفير خدمات ما بعد البيع (الصيانة والإصلاح وقطع الغيار) للعميل بناءً على طلبه، وبأسعار يُتفق عليها في حينها، مع إعطائه أولوية في الخدمة.", "approve": "يُعد هذا العرض الفني والمالي أساساً للتعاقد بعد اعتماده من الطرفين، ويُعتبر جزءاً لا يتجزأ من العقد، على أن تُثبَّت المقاسات والكميات والمواصفات الفنية النهائية، وتُعتمد القيمة النهائية بناءً عليها، قبل البدء في التصنيع.", "close": "نأمل أن ينال عرضنا هذا استحسانكم، ونحن على أتم الاستعداد لمناقشة أي تفاصيل فنية، أو إجراء تعديلات على الأبعاد والمخططات بما يتناسب مع المساحات الفعلية في الموقع."};
+
+/* ====================== العروض الفنية والمالية ====================== */
+state.offers=[];
+const OF_ORD=['أولاً','ثانياً','ثالثاً','رابعاً','خامساً','سادساً','سابعاً','ثامناً','تاسعاً','عاشراً'];
+const OF_ST={draft:['مسودة',''],sent:['صادر','in'],accepted:['معتمد','in'],rejected:['مرفوض','out'],expired:['منتهي الصلاحية','out']};
+const OF_MODE={item:'بند ضمن الإجمالي',opt:'خيار (يُعتمد أحدها)',ext:'إضافة اختيارية'};
+const OF_TPL=[
+  {k:'chem',n:'معمل كيمياء',t:'معمل الكيمياء (Chemistry Laboratory)',layout:'L',demo:true,cap:'12 إلى 15'},
+  {k:'bio',n:'معمل أحياء',t:'معمل الأحياء (Biology Laboratory)',layout:'L',demo:true,cap:''},
+  {k:'biochem',n:'معمل كيمياء حيوية',t:'معمل الكيمياء الحيوية',layout:'U'},
+  {k:'biotech',n:'معمل تكنولوجيا حيوية',t:'معمل التكنولوجيا الحيوية',layout:'U'},
+  {k:'water',n:'معمل تحلية مياه',t:'معمل تحلية المياه',layout:'U',hood:true},
+  {k:'dual',n:'معمل مزدوج (أحياء – كيمياء)',t:'معمل مزدوج (أحياء – كيمياء)',layout:'L',demo:true,hood:true},
+  {k:'custom',n:'تجهيز مخصص',t:'',layout:'',}
+];
+const ofClone=x=>JSON.parse(JSON.stringify(x));
+const ofAdd=(d,n)=>{const x=new Date((d||today())+'T12:00:00');x.setDate(x.getDate()+n);return ymd(x)};
+const ofLib=()=>state.settings.find(x=>x.id==='offerlib')||{};
+const ofPrefix=()=>ofLib().prefix||'22';
+const ofNm=l=>Math.round((+l.price||0)*(parseFloat(l.qty)||0));
+const ofDMY=d=>{const p=String(d||'').split('-');return p.length===3?`${p[2]} / ${p[1]} / ${p[0]}`:''};
+function ofStatus(o){return o.status==='sent'&&today()>ofAdd(o.date,+o.valid||7)?'expired':o.status}
+function ofValidTxt(n){n=+n||7;return n===7?'أسبوع':n===14?'أسبوعين':n===30?'شهر':n+' يوماً'}
+function ofTotals(o){const t={LYD:0,USD:0};for(const l of o.lines||[])if(l.mode==='item')t[l.cur||'LYD']+=ofNm(l);return t}
+function ofSummary(o){
+  const t=ofTotals(o),a=Object.keys(t).filter(c=>t[c]>0).map(c=>money(t[c],c));
+  if(a.length)return a.join(' + ');
+  const p=(o.lines||[]).filter(l=>l.mode==='opt'&&l.price>0);
+  if(!p.length)return '—';
+  const c=p[0].cur||'LYD',v=p.filter(l=>(l.cur||'LYD')===c).map(ofNm);
+  return Math.min(...v)===Math.max(...v)?money(v[0],c):`${money(Math.min(...v),c)} – ${money(Math.max(...v),c)}`;
+}
+function ofPts(t,l){
+  const L=[],ly=l.layout;
+  L.push(ly==='L'||ly==='U'?`بنشات عمل حائطية موزعة على شكل حرف (${ly})، لاستغلال الجدران وتوفير مساحات عمل متصلة.`:'بنشات عمل حائطية موزعة بما يستغل الجدران ويوفر مساحات عمل متصلة.');
+  L.push('وحدات تخزين علوية وسفلية مدمجة مع البنشات الحائطية، لتوفير مساحات منظمة لحفظ الأدوات والمواد والمستلزمات المخبرية.');
+  if(t.demo)L.push('بنش الأستاذ (Demonstration Bench)، مخصص لإجراء التجارب التوضيحية والشرح العملي أمام الطلبة.');
+  if(t.hood)L.push('خزانة شفط الأبخرة (Fume Hood).');
+  if(l.cap)L.push(`السعة الاستيعابية المقترحة: ${l.cap} طالباً.`);
+  return L.map(x=>'• '+x).join('\n');
+}
+function ofLab(k){
+  const t=OF_TPL.find(x=>x.k===k)||OF_TPL[0],l={tpl:t.k,name:t.t,dims:'',layout:t.layout,cap:t.cap||''};
+  l.pts=ofPts(t,l);return l;
+}
+function ofSecs(){const l=ofLib();return ofClone(Array.isArray(l.secs)&&l.secs.length?l.secs:OF_DEF_SECS)}
+function ofNew(){return{id:'',no:'',ver:1,status:'draft',date:today(),valid:7,title:'الدكتور/',cname:'',subject:'',labs:[ofLab('chem')],secs:ofSecs(),lines:[],pay:[50,30,20],payl:['عند توقيع العقد واعتماد الطلب.','عند الانتهاء من التصنيع.','بعد التركيب واعتماد التجهيز.'],warr:2,notes:'',hist:[]}}
+const ofNewLine=m=>({id:uid8(),mode:m||'item',desc:'',qty:1,price:0,cur:'LYD'});
+
+/* ---------- تحويل نص المقاطع إلى HTML ---------- */
+function ofBody(text){
+  const L=String(text||'').split('\n').map(x=>x.trim()).filter(Boolean);let h='',ul=false,tb=false;
+  const cl=()=>{if(ul){h+='</ul>';ul=false}if(tb){h+='</table>';tb=false}};
+  for(const x of L){
+    if(x.startsWith('## ')){cl();h+=`<h5>${esc(x.slice(3))}</h5>`}
+    else if(x.startsWith('•')||x.startsWith('- ')){if(!ul){cl();h+='<ul class="obl">';ul=true}h+=`<li>${esc(x.replace(/^(•|-)\s*/,''))}</li>`}
+    else if(x.startsWith('|')){const c=x.split('|').slice(1).map(s=>s.trim());if(!tb){cl();h+='<table class="otb">';tb=true;h+=`<tr>${c.map(v=>`<th>${esc(v)}</th>`).join('')}</tr>`}else h+=`<tr>${c.map((v,i)=>i===0?`<td><b>${esc(v)}</b></td>`:`<td>${esc(v)}</td>`).join('')}</tr>`}
+    else{cl();h+=`<p>${esc(x)}</p>`}
+  }
+  cl();return h;
+}
+
+/* ---------- الجدول المالي ---------- */
+function ofFin(o,full){
+  const L=o.lines||[],it=L.filter(l=>l.mode==='item'),op=L.filter(l=>l.mode==='opt'),ex=L.filter(l=>l.mode==='ext');
+  const unit=l=>l.price>0?money(Math.round(l.price),l.cur||'LYD'):'<span class="tbd">تُحدَّد لاحقاً</span>';
+  const tot=l=>l.price>0?money(ofNm(l),l.cur||'LYD'):'<span class="tbd">تُحدَّد لاحقاً</span>';
+  const q=l=>`<span class="num">${esc(String(l.qty))}</span>`;
+  const T=ofTotals(o);let h='';
+  const word=(m,c,lab)=>`<p class="owords">${lab}: <b>${esc(tafqeet(m,c))}</b></p>`;
+  if(it.length){
+    const mult=it.some(l=>(parseFloat(l.qty)||0)!==1);
+    h+=`<table class="otb fin"><tr><th style="width:28px">ر</th><th>الصنف</th><th style="width:54px">الكمية</th>${mult?'<th>سعر الوحدة</th>':''}<th>${mult?'الإجمالي':'السعر'}</th></tr>
+    ${it.map((l,i)=>`<tr><td class="c">${i+1}</td><td>${esc(l.desc)}</td><td class="c">${q(l)}</td>${mult?`<td class="n">${unit(l)}</td>`:''}<td class="n">${tot(l)}</td></tr>`).join('')}
+    ${Object.keys(T).filter(c=>T[c]>0).map(c=>`<tr class="ft"><td></td><td colspan="${mult?3:2}"><b>إجمالي البنود بال${c==='LYD'?'دينار الليبي':'دولار'}</b></td><td class="n"><b>${money(T[c],c)}</b></td></tr>`).join('')}</table>`;
+    if(full)h+=Object.keys(T).filter(c=>T[c]>0).map(c=>word(T[c],c,'الإجمالي بالحروف')).join('');
+  }
+  if(op.length){
+    const withBase=it.length>0;
+    h+=`<h5>${it.length?'الخيارات المتاحة (يُعتمد أحدها)':'الخيارات المتاحة (يُعتمد أحدها)'}</h5><table class="otb fin"><tr><th style="width:28px">ر</th><th>الخيار</th><th style="width:54px">الكمية</th><th>السعر</th>${withBase?'<th>الإجمالي مع بنود العرض</th>':''}</tr>
+    ${op.map((l,i)=>{const c=l.cur||'LYD',g=l.price>0&&withBase?T[c]+ofNm(l):0;return `<tr><td class="c">${i+1}</td><td>${esc(l.desc)}</td><td class="c">${q(l)}</td><td class="n">${tot(l)}</td>${withBase?`<td class="n">${g>0?money(g,c):'—'}</td>`:''}</tr>`}).join('')}</table>`;
+    if(full&&withBase)h+=op.filter(l=>l.price>0).map(l=>{const c=l.cur||'LYD',m=T[c]+ofNm(l);return m>0?word(m,c,'الإجمالي العام مع «'+esc(l.desc.length>60?l.desc.slice(0,60)+'…':l.desc)+'»'):''}).join('');
+  }
+  if(ex.length){
+    h+=`<h5>تجهيزات وإضافات اختيارية (غير مشمولة في الإجماليات أعلاه)</h5><table class="otb fin"><tr><th style="width:28px">ر</th><th>البيان</th><th style="width:54px">الكمية</th><th>السعر</th></tr>
+    ${ex.map((l,i)=>`<tr><td class="c">${i+1}</td><td>${esc(l.desc)}</td><td class="c">${q(l)}</td><td class="n">${tot(l)}</td></tr>`).join('')}</table>`;
+  }
+  const cs=[...new Set(L.map(l=>l.cur||'LYD'))];
+  h+=`<p class="onote">${cs.length>1?'الأسعار بالدينار الليبي والدولار الأمريكي كما هو مبيّن أمام كل بند.':cs[0]==='USD'?'الأسعار بالدولار الأمريكي.':'الأسعار بالدينار الليبي.'}</p>`;
+  return h;
+}
+
+/* ---------- نص العرض الكامل أو المبدئي ---------- */
+function offerHTML(o,mode){
+  const full=mode==='full';let n=0;
+  const H=t=>`<h4 class="osec">${OF_ORD[n++]||String(n)} : ${esc(t)}</h4>`;
+  const c=company(),valid=ofAdd(o.date,+o.valid||7);
+  let h=letterhead()+`<div class="ometa"><div><b>التاريخ :</b> <span class="num">${ofDMY(o.date)}</span></div><div><b>الرقم الإشاري :</b> <span class="num">${esc(o.no||'—')}</span>${o.ver>1?` · <b>الإصدار</b> <span class="num">${o.ver}</span>`:''}</div></div>
+  <div class="ometa"><div><b>الموضوع :</b> ${esc(o.subject)}</div>${full?'':'<div class="obdg">عرض مبدئي — غير ملزم</div>'}</div>
+  <p class="oto"><b>${esc(o.title||'')} ${esc(o.cname)}</b> المحترم،</p><p>تحية طيبة وبعد،</p>
+  <p class="oin">تتقدم شركة المعتمد الدولي للصناعات المعدنية والخشبية بعرضها الفني والمالي${full?'':' المبدئي'} الخاص بـ${esc(o.subject)}، وفق تصور هندسي يراعي طبيعة الاستخدامات العلمية والتطبيقية، ومتطلبات السلامة والجودة وكفاءة التشغيل.</p>`;
+  const secs=(o.secs||[]).filter(s=>s.on),labs=()=>{
+    let x=H('تفاصيل التجهيزات والتوزيع الهندسي');
+    for(const l of o.labs||[]){
+      x+=`<h5>${esc(l.name||'')}${l.dims?` بأبعاد ${esc(l.dims)}`:''}</h5>`;
+      if(String(l.pts||'').trim())x+=`<p>يُجهَّز بتوزيع هندسي يحقق الاستفادة المثلى من المساحة، ويتناسب مع طبيعة التجارب والتطبيقات المستخدمة، ويشمل:</p>`+ofBody(l.pts);
+    }
+    return x;
+  };
+  let labDone=false,matK=0;
+  const all=o.secs||[];
+  for(const s of secs){
+    if(s.g==='mat')continue;
+    if(s.k==='vision'&&!labDone){h+=labs();labDone=true}
+    h+=H(s.t)+ofBody(s.b);
+    if(s.k==='mat'){
+      let i=0;
+      for(const m of all.filter(x=>x.g==='mat'&&x.on)){h+=`<h5>${m.nonum?'':(++i)+'. '}${esc(m.t)}${m.nonum?'':':'}</h5>`+ofBody(m.b)}
+    }
+  }
+  if(!labDone)h+=labs();
+  h+=H('العرض المالي')+ofFin(o,full);
+  const nl=String(o.notes||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  const base=full?[]:['هذا العرض مبدئي وغير ملزم، وقد تتغير الأسعار بحسب أسعار المواد الخام.','تُعتمد القيمة النهائية بعد مراجعة جميع المقاسات والكميات والمواصفات الفنية الخاصة بالمشروع.'];
+  const nn=base.concat(nl);
+  if(nn.length)h+=`<h5>ملاحظات</h5><ul class="obl">${nn.map(x=>`<li>${esc(x.replace(/^•\s*/,''))}</li>`).join('')}</ul>`;
+  if(full){
+    const pay=(o.pay||[]).map((p,i)=>+p>0?`<li><b>${esc(String(p))}%</b> ${esc((o.payl||[])[i]||'')}</li>`:'').join('');
+    h+=H('الشروط والأحكام العامة')+`<h5>1. شروط الدفع</h5><p>تعتمد الشركة نظام الدفع التالي:</p><ul class="obl">${pay}</ul>
+    <h5>2. مدة التجهيز</h5><p>${esc(OF_TERMS.time)}</p>
+    <h5>3. الضمان</h5><ul class="obl"><li><b>مدة الضمان:</b> تضمن شركة المعتمد الدولي للصناعات المعدنية والخشبية جميع الأعمال والتجهيزات لمدة ${(+o.warr||2)===2?'سنتين (2)':(+o.warr)+' سنوات'}، تبدأ من تاريخ التسليم والاستلام النهائي.</li><li><b>تغطية الضمان:</b> ${esc(OF_TERMS.wcover)}</li><li><b>استثناءات الضمان:</b> ${esc(OF_TERMS.wexcl)}</li><li><b>الخدمات المجانية:</b> ${esc(OF_TERMS.wfree)}</li><li><b>ما بعد انتهاء الضمان:</b> ${esc(OF_TERMS.wafter)}</li></ul>
+    <h5>4. اعتماد العرض</h5><p>${esc(OF_TERMS.approve)}</p><ul class="obl"><li>هذا العرض سارٍ لمدة ${ofValidTxt(o.valid)} من تاريخ تقديمه، أي حتى <span class="num">${ofDMY(valid)}</span>.</li></ul>
+    <p class="ocl">${esc(OF_TERMS.close)}</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+    <div class="psign"><div class="sig"><i></i><b>${esc(c.signer)}</b><div>${esc(c.signerTitle)}</div></div><div class="stamp">الختم</div></div>`;
+  }else{
+    h+=`<p class="ocl">نأمل أن ينال عرضنا هذا استحسانكم، ونحن على أتم الاستعداد لمناقشة أي تفاصيل فنية أو تعديلات على الأبعاد والمخططات بما يتناسب مع المساحات الفعلية في الموقع.</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>`;
+  }
+  h+=`<div class="pfoot"><span>الإشاري <span class="num">${esc(o.no||'—')}</span> · الإصدار <span class="num">${o.ver||1}</span></span><span>${full?'العرض الفني والمالي':'عرض مبدئي غير ملزم'}</span><span class="num">${ofDMY(o.date)}</span></div>`;
+  return h;
+}
+
+/* ---------- القائمة ---------- */
+let V_offers_q='';
+function openOffers(){
+  const l=state.offers.slice().filter(o=>!V_offers_q||[o.no,o.cname,o.subject].join(' ').includes(V_offers_q)).sort((a,b)=>(b.seq||0)-(a.seq||0)||(b.at||0)-(a.at||0));
+  openSheet(`<h2>العروض الفنية والمالية</h2>
+  <div class="bar"><input id="of-q" placeholder="بحث بالرقم أو العميل أو الموضوع" value="${esc(V_offers_q)}"></div>
+  <div class="actions" style="margin:10px 0"><button class="btn ghost" data-act="close">إغلاق</button><button class="btn" data-act="offNew">إضافة عرض جديد</button></div>
+  ${l.length?`<div class="list">${l.map(o=>{const st=ofStatus(o);return `<button class="item" data-act="offView:${esc(o.id)}"><div class="l"><b>${esc(o.cname)} — ${esc(o.subject)}</b><small><span class="pill ${OF_ST[st][1]}">${OF_ST[st][0]}</span><span class="num">${esc(o.no)}</span> · إصدار <span class="num">${o.ver||1}</span> · <span class="num">${esc(o.date)}</span></small></div><div class="r">${ofSummary(o)}</div></button>`}).join('')}</div>`:'<div class="empty">لا توجد عروض بعد. اضغط «إضافة عرض جديد».</div>'}`);
+  sheet().classList.add('wide');
+}
+document.addEventListener('input',e=>{if(e.target.id==='of-q'){V_offers_q=e.target.value.trim();const p=e.target.selectionStart;openOffers();const i=$('#of-q');if(i){i.focus();i.setSelectionRange(p,p)}}});
+
+/* ---------- العرض والمعاينة ---------- */
+function offView(id,mode){
+  const o=state.offers.find(x=>x.id===id);if(!o)return;
+  state.ofv={id,mode:mode||(state.ofv&&state.ofv.id===id?state.ofv.mode:'full')};const m=state.ofv.mode,st=ofStatus(o);
+  const issued=o.status!=='draft';
+  openSheet(`<div class="actions" style="margin-bottom:8px"><button class="btn ${m==='full'?'':'ghost'}" data-act="offMode:full">العرض الكامل</button><button class="btn ${m==='pre'?'':'ghost'}" data-act="offMode:pre">العرض المبدئي</button></div>
+  <p class="note"><span class="pill ${OF_ST[st][1]}">${OF_ST[st][0]}</span> <span class="num">${esc(o.no)}</span> · الإصدار <span class="num">${o.ver||1}</span>${o.status==='sent'?` · ساري حتى <span class="num">${esc(ofAdd(o.date,+o.valid||7))}</span>`:''}${o.accepted?` · اعتُمد بتاريخ <span class="num">${esc(o.accepted.date)}</span>`:''}${o.pf?` · الفاتورة المبدئية <span class="num">${esc(o.pf)}</span>`:''}</p>
+  <div class="dpreview"><div class="paper">${offerHTML(o,m)}</div></div>
+  <div class="actions" style="flex-wrap:wrap;margin-top:10px"><button class="btn brass" data-act="offPrint">طباعة / حفظ PDF</button><button class="btn ghost" data-act="offEdit:${esc(id)}">${issued?'تعديل (إصدار جديد)':'تعديل'}</button><button class="btn ghost" data-act="offCopy:${esc(id)}">نسخ لعميل جديد</button></div>
+  <div class="actions" style="flex-wrap:wrap">${o.status==='draft'?`<button class="btn" data-act="offIssue:${esc(id)}">إصدار للعميل</button>`:''}${o.status==='sent'?`<button class="btn" data-act="offAccept:${esc(id)}">تسجيل اعتماد العميل</button><button class="btn ghost danger" data-act="offReject:${esc(id)}">تسجيل رفض</button>`:''}${o.status==='accepted'&&!o.pf?`<button class="btn" data-act="offToPf:${esc(id)}">إنشاء فاتورة مبدئية</button>`:''}${(o.hist||[]).length?`<button class="btn ghost" data-act="offHist:${esc(id)}">الإصدارات السابقة (${o.hist.length})</button>`:''}</div>
+  <div class="actions"><button class="btn ghost" data-act="offs">القائمة</button>${isMgr()?`<button class="btn ghost danger" data-act="offDel:${esc(id)}">حذف</button>`:''}<button class="btn ghost" data-act="close">إغلاق</button></div>`);
+  sheet().classList.add('wide');
+}
+function ofPrintNow(){const o=state.offers.find(x=>x.id===(state.ofv||{}).id);if(o)printDoc(offerHTML(o,state.ofv.mode))}
+
+/* ---------- المحرّر ---------- */
+function ofSync(){
+  const o=state.of,s=sheet();if(!o||!s)return;
+  const g=(id,d)=>{const e=s.querySelector('#'+id);return e?(e.type==='checkbox'?e.checked:e.value):d};
+  o.title=g('of-title',o.title);o.cname=g('of-cname',o.cname).trim();o.subject=g('of-subject',o.subject).trim();o.date=g('of-date',o.date)||today();o.valid=parseInt(g('of-valid',o.valid))||7;
+  o.labs.forEach((l,i)=>{l.name=g(`lb-${i}-name`,l.name);l.dims=g(`lb-${i}-dims`,l.dims);l.layout=g(`lb-${i}-layout`,l.layout);l.cap=g(`lb-${i}-cap`,l.cap);l.pts=g(`lb-${i}-pts`,l.pts)});
+  o.secs.forEach((x,i)=>{x.on=g(`sc-${i}-on`,x.on);x.t=g(`sc-${i}-t`,x.t);x.b=g(`sc-${i}-b`,x.b)});
+  o.lines.forEach((l,i)=>{l.mode=g(`ln-${i}-m`,l.mode);l.desc=g(`ln-${i}-d`,l.desc);l.qty=g(`ln-${i}-q`,l.qty);l.price=toMilli(g(`ln-${i}-p`,String(l.price/1000)));l.cur=g(`ln-${i}-c`,l.cur)});
+  o.pay=[0,1,2].map(i=>parseFloat(g('pay-'+i,o.pay[i]))||0);o.payl=[0,1,2].map(i=>g('payl-'+i,o.payl[i]));o.warr=parseInt(g('of-warr',o.warr))||2;o.notes=g('of-notes',o.notes);
+  if(isMgr()&&s.querySelector('#of-prefix'))state.ofPrefix=g('of-prefix','').trim();
+}
+function ofRender(){
+  const o=state.of,top=sheet().scrollTop;
+  const opt=(a,v)=>a.map(([k,n])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(n)}</option>`).join('');
+  let h=`<h2>${o.id?`تعديل العرض ${esc(o.no)}${o.status!=='draft'?' — سيُحفظ كإصدار '+(o.ver+1):''}`:'عرض فني ومالي جديد'}</h2><div id="err"></div>
+  ${fld('of-title','اللقب',`<select id="of-title">${['الدكتور/','السيد/','السادة/','الأستاذ/','المهندس/'].map(t=>`<option ${t===o.title?'selected':''}>${t}</option>`).join('')}</select>`)}
+  ${fld('of-cname','المستلم (العميل)',`<input id="of-cname" list="of-pl" value="${esc(o.cname)}"><datalist id="of-pl">${state.parties.filter(p=>p.kind!=='supplier').map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`)}
+  ${fld('of-subject','الموضوع (مثال: تجهيز معمل كيمياء)',`<input id="of-subject" value="${esc(o.subject)}">`)}
+  ${fld('of-date','التاريخ',`<input id="of-date" type="date" value="${esc(o.date)}">`)}
+  ${fld('of-valid','مدة سريان العرض (أيام)',`<input id="of-valid" inputmode="numeric" value="${esc(o.valid)}">`)}
+  ${isMgr()?fld('of-prefix','بادئة الرقم الإشاري',`<input id="of-prefix" value="${esc(state.ofPrefix!=null?state.ofPrefix:ofPrefix())}">`):''}
+  <div class="obox"><div class="sec-head"><b>المعامل والتجهيزات</b><button class="btn ghost" data-act="offAddLab">إضافة معمل</button></div>
+  ${o.labs.map((l,i)=>`<div class="ocard"><div class="og">
+    ${fld(`lb-${i}-tpl`,'القالب',`<select id="lb-${i}-tpl" data-oftpl="${i}">${opt(OF_TPL.map(t=>[t.k,t.n]),l.tpl)}</select>`)}
+    ${fld(`lb-${i}-name`,'عنوان المعمل في العرض',`<input id="lb-${i}-name" value="${esc(l.name)}">`)}
+    ${fld(`lb-${i}-dims`,'الأبعاد (مثال: 5*5 م)',`<input id="lb-${i}-dims" value="${esc(l.dims)}">`)}
+    ${fld(`lb-${i}-layout`,'شكل التوزيع',`<select id="lb-${i}-layout">${opt([['',' —'],['L','حرف L'],['U','حرف U'],['خطي','خطي']].map(a=>[a[0],a[1]]),l.layout)}</select>`)}
+    ${fld(`lb-${i}-cap`,'السعة (طلاب)',`<input id="lb-${i}-cap" value="${esc(l.cap)}">`)}
+  </div>${fld(`lb-${i}-pts`,'بنود التجهيز (سطر لكل بند)',`<textarea id="lb-${i}-pts" rows="5">${esc(l.pts)}</textarea>`)}
+  <div class="actions"><button class="btn ghost" data-act="offRegen:${i}">إعادة توليد البنود</button>${o.labs.length>1?`<button class="btn ghost danger" data-act="offDelLab:${i}">حذف المعمل</button>`:''}</div></div>`).join('')}</div>
+  <div class="obox"><div class="sec-head"><b>مقاطع العرض الفني</b>${isMgr()?'<button class="btn ghost" data-act="offLib">اعتماد هذا النص افتراضياً</button>':''}</div><p class="note">فعّل المقاطع التي تريدها في العرض، وعدّل أي نص. التنسيق: «• » لنقطة، و«## » لعنوان فرعي، و«|عمود|عمود» لصف جدول.</p>
+  ${o.secs.map((x,i)=>`<div class="osr"><input type="checkbox" id="sc-${i}-on" ${x.on?'checked':''}><details><summary>${esc(x.t)}</summary>${fld(`sc-${i}-t`,'العنوان',`<input id="sc-${i}-t" value="${esc(x.t)}">`)}${fld(`sc-${i}-b`,'النص',`<textarea id="sc-${i}-b" rows="7">${esc(x.b)}</textarea>`)}</details></div>`).join('')}</div>
+  <div class="obox"><div class="sec-head"><b>العرض المالي</b><span class="row"><button class="btn ghost" data-act="offAddLn:item">بند</button><button class="btn ghost" data-act="offAddLn:opt">خيار</button><button class="btn ghost" data-act="offAddLn:ext">إضافة</button></span></div>
+  <p class="note">«بند» يدخل في الإجمالي. «خيار» بدائل يُعتمد أحدها وتُحسب مع الإجمالي. «إضافة» اختيارية لا تدخل في الإجمالي. الأسعار تُكتب لكل وحدة.</p>
+  ${o.lines.map((l,i)=>`<div class="oline"><select id="ln-${i}-m">${opt(Object.entries(OF_MODE),l.mode)}</select><input id="ln-${i}-d" placeholder="الصنف أو الوصف" value="${esc(l.desc)}"><input id="ln-${i}-q" inputmode="decimal" placeholder="الكمية" value="${esc(l.qty)}"><input id="ln-${i}-p" inputmode="decimal" placeholder="السعر" value="${l.price?esc(String(l.price/1000)):''}"><select id="ln-${i}-c">${opt([['LYD','د.ل'],['USD','$']],l.cur||'LYD')}</select><button class="btn ghost danger" data-act="offDelLn:${i}">حذف</button></div>`).join('')||'<div class="empty">أضف بنداً أو خياراً.</div>'}</div>
+  <div class="obox"><div class="sec-head"><b>الشروط (تظهر في العرض الكامل)</b></div><div class="og">${[0,1,2].map(i=>fld('pay-'+i,'دفعة '+(i+1)+' %',`<input id="pay-${i}" inputmode="decimal" value="${esc(o.pay[i])}">`)+fld('payl-'+i,'موعد الدفعة',`<input id="payl-${i}" value="${esc(o.payl[i])}">`)).join('')}${fld('of-warr','مدة الضمان (سنوات)',`<input id="of-warr" inputmode="numeric" value="${esc(o.warr)}">`)}</div>
+  ${fld('of-notes','ملاحظات إضافية (سطر لكل ملاحظة)',`<textarea id="of-notes" rows="3">${esc(o.notes)}</textarea>`)}</div>
+  <div class="actions"><button class="btn ghost" data-act="offs">إلغاء</button><button class="btn ghost" data-act="offSave:draft">حفظ</button><button class="btn" data-act="offSave:issue">حفظ وإصدار للعميل</button></div>`;
+  openSheet(h);sheet().classList.add('wide');sheet().scrollTop=top;
+}
+document.addEventListener('change',e=>{
+  const t=e.target,i=t&&t.dataset&&t.dataset.oftpl;
+  if(i==null||!state.of)return;ofSync();
+  const l=state.of.labs[+i],tp=OF_TPL.find(x=>x.k===t.value);l.tpl=tp.k;l.name=tp.t||l.name;l.layout=tp.layout;l.cap=tp.cap||'';l.pts=ofPts(tp,l);ofRender();
+});
+function ofVal(o,issue){
+  if(!o.cname)return 'اكتب اسم المستلم.';
+  if(!o.subject)return 'اكتب موضوع العرض.';
+  if(!o.lines.length)return 'أضف بنداً مالياً واحداً على الأقل.';
+  for(const l of o.lines){if(!l.desc.trim())return 'اكتب وصف كل بند مالي.';if(!(parseFloat(l.qty)>0))return `الكمية غير صحيحة للبند «${l.desc}».`;if(issue&&l.mode!=='ext'&&!(l.price>0))return `اكتب سعر «${l.desc}» قبل الإصدار.`}
+  if(!o.lines.some(l=>l.mode==='item'||l.mode==='opt'))return 'أضف بنداً أو خياراً واحداً على الأقل يدخل في العرض.';
+  if(issue){const s=o.pay.reduce((a,b)=>a+b,0);if(s!==100)return `مجموع الدفعات ${s}% ويجب أن يساوي 100% قبل الإصدار.`}
+  return '';
+}
+async function ofSave(mode){
+  ofSync();const o=state.of,issue=mode==='issue',b=sheet().querySelector(`[data-act="offSave:${mode}"]`),er=m=>{const e=$('#err');if(e)e.textContent=m;if(m)sheet().scrollTop=0};
+  const v=ofVal(o,issue);if(v)return er(v);
+  b.disabled=true;er('');
+  try{
+    const clean=ofClone(o);delete clean.id;
+    if(isMgr()&&state.ofPrefix!=null&&state.ofPrefix!==ofPrefix()){await state.db.doc('settings/offerlib').set(Object.assign({},ofLib(),{id:undefined,prefix:state.ofPrefix||'22'}))}
+    if(!o.id){
+      const seq=await nextNo('offer'),no=`${(state.ofPrefix||ofPrefix())}/${seq}`;
+      if(state.offers.some(x=>x.no===no)){b.disabled=false;return er('الرقم الإشاري '+no+' مستخدم من قبل. حدّث الصفحة وحاول مرة أخرى.')}
+      Object.assign(clean,{no,seq,ver:1,hist:[],status:issue?'sent':'draft',by:state.uid,at:Date.now()});
+      if(issue)clean.sentAt=Date.now();
+      const id=uid8();await state.db.doc('offers/'+id).set(clean);toast('تم حفظ العرض '+no);state.of=null;offView(id);
+    }else{
+      const prev=state.offers.find(x=>x.id===o.id);let hist=(prev&&prev.hist)||[],ver=prev?prev.ver||1:1;
+      if(prev&&prev.status!=='draft'){const snap=ofClone(prev);delete snap.hist;delete snap.id;hist=hist.concat([{ver,at:Date.now(),by:state.uid,snap}]);ver++;}
+      Object.assign(clean,{ver,hist,status:issue?'sent':'draft',editedAt:Date.now(),editedBy:state.uid});delete clean.accepted;delete clean.pf;
+      if(issue)clean.sentAt=Date.now();
+      await state.db.doc('offers/'+o.id).set(clean);toast('تم حفظ العرض '+o.no+(ver>1?' — إصدار '+ver:''));const id=o.id;state.of=null;offView(id);
+    }
+  }catch(e){b.disabled=false;er('تعذر الحفظ. تأكد من الاتصال ومن صلاحيتك.')}
+}
+function ofEditOpen(o){state.of=o;state.ofPrefix=null;ofRender()}
+
+/* ---------- الإجراءات ---------- */
+ACT.offers=()=>{V_offers_q='';openOffers()};
+ACT.offs=()=>{state.of=null;openOffers()};
+ACT.offNew=()=>ofEditOpen(ofNew());
+ACT.offEdit=id=>{const o=state.offers.find(x=>x.id===id);if(o){const c=ofClone(o);ofEditOpen(Object.assign(ofNew(),c,{id:o.id}))}};
+ACT.offCopy=id=>{const o=state.offers.find(x=>x.id===id);if(!o)return;const c=ofClone(o);Object.assign(c,{id:'',no:'',ver:1,status:'draft',date:today(),hist:[],cname:'',title:c.title});delete c.accepted;delete c.pf;delete c.seq;delete c.sentAt;c.lines.forEach(l=>l.id=uid8());ofEditOpen(Object.assign(ofNew(),c));toast('نُسخ العرض. اكتب اسم العميل الجديد.')};
+ACT.offAddLab=()=>{ofSync();state.of.labs.push(ofLab('custom'));ofRender()};
+ACT.offDelLab=i=>{ofSync();state.of.labs.splice(+i,1);ofRender()};
+ACT.offRegen=i=>{ofSync();const l=state.of.labs[+i],t=OF_TPL.find(x=>x.k===l.tpl)||OF_TPL[0];l.pts=ofPts(t,l);ofRender()};
+ACT.offAddLn=m=>{ofSync();state.of.lines.push(ofNewLine(m));ofRender()};
+ACT.offDelLn=i=>{ofSync();state.of.lines.splice(+i,1);ofRender()};
+ACT.offSave=m=>ofSave(m);
+ACT.offView=id=>offView(id);
+ACT.offMode=m=>{if(state.ofv)offView(state.ofv.id,m)};
+ACT.offPrint=ofPrintNow;
+ACT.offLib=async()=>{
+  ofSync();const b=sheet().querySelector('[data-act="offLib"]');
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى للتأكيد';return}
+  try{await state.db.doc('settings/offerlib').set(Object.assign({},ofLib(),{id:undefined,secs:ofClone(state.of.secs)}));toast('اعتُمد النص كافتراضي للعروض الجديدة')}catch(e){toast('تعذر الحفظ')}
+};
+async function ofSetStatus(id,st,extra){
+  const o=state.offers.find(x=>x.id===id);if(!o)return;
+  await state.db.doc('offers/'+id).update(Object.assign({status:st,statusAt:Date.now(),statusBy:state.uid},extra||{}));
+}
+ACT.offIssue=async id=>{
+  const o=state.offers.find(x=>x.id===id),b=sheet().querySelector(`[data-act="offIssue:${id}"]`);const v=ofVal(o,true);if(v){toast(v);return}
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الإصدار';return}
+  try{await ofSetStatus(id,'sent',{sentAt:Date.now()});toast('صدر العرض');offView(id)}catch(e){toast('تعذر التنفيذ')}
+};
+ACT.offReject=async id=>{
+  const b=sheet().querySelector(`[data-act="offReject:${id}"]`);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الرفض';return}
+  try{await ofSetStatus(id,'rejected');toast('سُجّل الرفض');offView(id)}catch(e){toast('تعذر التنفيذ')}
+};
+ACT.offAccept=id=>{
+  const o=state.offers.find(x=>x.id===id);if(!o)return;
+  const ch=(o.lines||[]).filter(l=>l.mode!=='item');
+  openSheet(`<h2>تسجيل اعتماد العميل — ${esc(o.no)}</h2><div id="err"></div>
+  <p class="note">يُسجَّل الاعتماد بتاريخه واسم المستخدم، ويُستخدم لإنشاء الفاتورة المبدئية. اختر الخيارات والإضافات التي اعتمدها العميل.</p>
+  ${ch.length?`<div class="card" style="margin-bottom:10px">${ch.map(l=>`<label class="kv" style="cursor:pointer"><span><input type="checkbox" class="oacc" value="${esc(l.id)}"> ${esc(OF_MODE[l.mode].split(' ')[0])}: ${esc(l.desc)}</span><b>${l.price>0?money(ofNm(l),l.cur||'LYD'):'—'}</b></label>`).join('')}</div>`:''}
+  ${fld('ac-date','تاريخ الاعتماد',`<input id="ac-date" type="date" value="${today()}">`)}
+  ${fld('ac-note','مرجع الاعتماد (رقم مراسلة أو عقد أو ملاحظة)',`<input id="ac-note">`)}
+  <div class="actions"><button class="btn ghost" data-act="offView:${esc(id)}">رجوع</button><button class="btn" data-act="offAcceptGo:${esc(id)}">تأكيد الاعتماد</button></div>`);
+  sheet().classList.add('wide');
+};
+ACT.offAcceptGo=async id=>{
+  const o=state.offers.find(x=>x.id===id),ids=[...sheet().querySelectorAll('.oacc:checked')].map(e=>e.value);
+  const opts=(o.lines||[]).filter(l=>l.mode==='opt'),pick=opts.filter(l=>ids.includes(l.id));
+  if(opts.length&&!pick.length){const e=$('#err');if(e)e.textContent='اختر الخيار الذي اعتمده العميل.';return}
+  try{await ofSetStatus(id,'accepted',{accepted:{date:gv('ac-date')||today(),note:gv('ac-note'),lines:ids,by:state.uid,at:Date.now()}});toast('سُجّل الاعتماد');offView(id)}catch(e){toast('تعذر التنفيذ')}
+};
+ACT.offToPf=async id=>{
+  const o=state.offers.find(x=>x.id===id);if(!o||!o.accepted||o.pf)return;
+  const b=sheet().querySelector(`[data-act="offToPf:${id}"]`);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد إنشاء الفاتورة المبدئية';return}
+  b.disabled=true;
+  try{
+    let party=(state.parties.find(p=>p.name===o.cname)||{}).id;
+    if(!party){party=uid8();await state.db.doc('parties/'+party).set({name:o.cname,kind:'client',phone:'',at:Date.now()})}
+    const picked=(o.lines||[]).filter(l=>l.mode==='item'||(o.accepted.lines||[]).includes(l.id));
+    const items=picked.map(l=>({name:l.desc,desc:'',qty:parseFloat(l.qty)||1,price:Math.round(l.price),cur:l.cur||'LYD'}));
+    const seq=await nextNo('proforma'),no=KIND.proforma.p+'-'+String(seq).padStart(4,'0');
+    await state.db.doc('proformas/'+uid8()).set({kind:'proforma',seq,no,status:'draft',by:state.uid,at:Date.now(),partyId:party,subject:o.subject,date:today(),ref:o.no,intro:'',items,showTotals:true,disc:0,tax:0,notes:''});
+    await state.db.doc('offers/'+id).update({pf:no});toast('أُنشئت الفاتورة المبدئية '+no);offView(id);
+  }catch(e){b.disabled=false;toast('تعذر الإنشاء')}
+};
+ACT.offHist=id=>{
+  const o=state.offers.find(x=>x.id===id);if(!o)return;
+  openSheet(`<h2>الإصدارات السابقة — ${esc(o.no)}</h2><p class="note">الإصدار الحالي: <span class="num">${o.ver}</span>. استرجاع إصدار سابق يفتحه للتعديل ويُحفظ كإصدار جديد، ولا يُحذف شيء من السجل.</p>
+  <div class="list">${(o.hist||[]).slice().reverse().map((h,k)=>{const i=o.hist.length-1-k;return `<div class="item" style="cursor:default"><div class="l"><b>الإصدار ${h.ver}</b><small><span class="num">${new Date(h.at).toLocaleString('en-GB')}</span> · ${esc(staffName(h.by))} · ${esc(ofSummary(h.snap))}</small></div><button class="btn ghost" data-act="offRestore:${esc(id)}:${i}">استرجاع</button></div>`}).join('')}</div>
+  <div class="actions"><button class="btn ghost" data-act="offView:${esc(id)}">رجوع</button></div>`);
+};
+ACT.offRestore=arg=>{
+  const [id,i]=String(arg).split(':'),o=state.offers.find(x=>x.id===id),h=o&&o.hist[+i];if(!h)return;
+  ofEditOpen(Object.assign(ofNew(),ofClone(h.snap),{id:o.id,no:o.no,ver:o.ver,hist:o.hist,status:o.status}));
+};
+ACT.offDel=async id=>{
+  if(!isMgr())return;const b=sheet().querySelector(`[data-act="offDel:${id}"]`);
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الحذف النهائي';return}
+  try{await state.db.doc('offers/'+id).delete();toast('حُذف العرض');openOffers()}catch(e){toast('تعذر الحذف')}
+};
+{const _m=menuDef;menuDef=function(){const g=_m();const a=g.find(x=>x.l==='المحاسبة');if(a&&seeAll()&&can('invoices','v'))a.i.splice(Math.min(3,a.i.length),0,['العروض الفنية والمالية','offers']);return g}}
+{const _p=permOK;permOK=function(act){if(act==='offers')return seeAll()&&can('invoices','v');return _p.apply(this,arguments)}}
 
 </script>
 </body>

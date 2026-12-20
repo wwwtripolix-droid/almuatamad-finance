@@ -406,6 +406,22 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#2d5483;box-shado
 #app header.top .chip-user{background:rgba(255,255,255,.1)!important;color:#fff!important;border-color:rgba(255,255,255,.35)!important;box-shadow:none!important}
 #app header.top .chip-user .ic{color:#fff}
 
+/* ===== نماذج الإدخال أفقية: شبكة أعمدة وشريط علوي وسفلي ثابتان ===== */
+#sheet:has(>.f){display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));column-gap:14px;row-gap:2px;align-content:start;width:min(1000px,96vw);max-width:min(1000px,96vw)!important;padding-top:0!important}
+#sheet:has(>.f)>h2{grid-column:1/-1;position:sticky;top:0;z-index:5;margin:0 -18px 10px!important;padding:16px 18px 10px!important;background:linear-gradient(180deg,#22416a,#1b3556);color:#fff;border-bottom:0!important;border-radius:12px 12px 0 0;display:flex;align-items:center;gap:8px}
+#sheet:has(>.f)>h2 .sv{color:#e8c883}
+#sheet:has(>.f)>#err,#sheet:has(>.f)>.note,#sheet:has(>.f)>.okbox,#sheet:has(>.f)>.tbl,#sheet:has(>.f)>.cur-block,#sheet:has(>.f)>.card,#sheet:has(>.f)>p,#sheet:has(>.f)>div:not(.f):not(.actions):not([hidden]){grid-column:1/-1}
+#sheet:has(>.f)>#err:empty{display:none}
+#sheet:has(>.f)>.grid2{display:contents}
+#sheet:has(>.f)>.f{margin-bottom:10px;min-width:0}
+#sheet:has(>.f)>.f:has(textarea),#sheet:has(>.f)>.f:has(.seg),#sheet:has(>.f)>.f:has(table){grid-column:span 1}
+#sheet:has(>.f)>.f:has(textarea){grid-column:1/-1}
+#sheet:has(>.f)>.actions{grid-column:1/-1;position:sticky;bottom:0;z-index:5;margin:6px -18px 0!important;padding:12px 18px calc(12px + env(safe-area-inset-bottom));background:rgba(255,255,255,.94);border-top:1px solid var(--line);backdrop-filter:blur(8px)}
+#sheet:has(>.f)>.actions .btn{flex:none;min-width:150px}
+#sheet:has(>.f) select,#sheet:has(>.f) input{width:100%}
+@media(max-width:560px){#sheet:has(>.f){width:100%;max-width:100%!important;column-gap:10px}#sheet:has(>.f)>.actions .btn{flex:1;min-width:0}}
+#sheet:has(>.f){padding-bottom:0!important}
+
 </style>
 
 

@@ -450,6 +450,22 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#2d5483;box-shado
 #sheet input[type=checkbox],#sheet input[type=radio]{width:18px!important;height:18px;flex:none}
 .oline input,.oline select{min-width:0}
 
+/* v9: طباعة العروض — إطار وتذييل في كل صفحة وتحكم بالكسر */
+.ofp-frame,.ofp-wm{display:none}
+@media print{
+  .paper.ofp{page:offer;border:0!important;padding:4mm 6mm!important;border-radius:0!important;font-size:12px!important;line-height:1.6;-webkit-box-decoration-break:clone;box-decoration-break:clone}
+  .paper.ofp .ofp-frame{display:block;position:fixed;top:0;bottom:0;left:0;right:0;border:3px double #b08a3a;pointer-events:none}
+  .paper.ofp .ofp-wm{display:block;position:fixed;top:50%;left:50%;width:120mm;height:auto;transform:translate(-50%,-50%);opacity:.06;pointer-events:none}
+  .paper.ofp .pfoot{display:none}
+  .paper.ofp p,.paper.ofp li{orphans:3;widows:3}
+  .paper.ofp h4.osec,.paper.ofp h5{break-after:avoid;page-break-after:avoid}
+  .paper.ofp h5+p,.paper.ofp h5+ul,.paper.ofp h4+p,.paper.ofp h4+ul,.paper.ofp h4+table,.paper.ofp h5+table{break-before:avoid}
+  .paper.ofp li{break-inside:avoid}
+  .paper.ofp .oend,.paper.ofp .psign,.paper.ofp .otb thead{break-inside:avoid}
+  .paper.ofp .otb thead{display:table-header-group}
+  .paper.ofp .ph{break-inside:avoid}
+}
+
 </style>
 
 
@@ -2483,10 +2499,10 @@ function offerHTML(o,mode){
     <h5>2. مدة التجهيز</h5><p>${esc(OF_TERMS.time)}</p>
     <h5>3. الضمان</h5><ul class="obl"><li><b>مدة الضمان:</b> تضمن شركة المعتمد الدولي للصناعات المعدنية والخشبية جميع الأعمال والتجهيزات لمدة ${(+o.warr||2)===2?'سنتين (2)':(+o.warr)+' سنوات'}، تبدأ من تاريخ التسليم والاستلام النهائي.</li><li><b>تغطية الضمان:</b> ${esc(OF_TERMS.wcover)}</li><li><b>استثناءات الضمان:</b> ${esc(OF_TERMS.wexcl)}</li><li><b>الخدمات المجانية:</b> ${esc(OF_TERMS.wfree)}</li><li><b>ما بعد انتهاء الضمان:</b> ${esc(OF_TERMS.wafter)}</li></ul>
     <h5>4. اعتماد العرض</h5><p>${esc(OF_TERMS.approve)}</p><ul class="obl"><li>هذا العرض سارٍ لمدة ${ofValidTxt(o.valid)} من تاريخ تقديمه، أي حتى <span class="num">${ofDMY(valid)}</span>.</li></ul>
-    <p class="ocl">${esc(OF_TERMS.close)}</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
-    <div class="psign"><div class="sig"><i></i><b>${esc(c.signer)}</b><div>${esc(c.signerTitle)}</div></div><div class="stamp">الختم</div></div>`;
+    <div class="oend"><p class="ocl">${esc(OF_TERMS.close)}</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+    <div class="psign"><div class="sig"><i></i><b>${esc(c.signer)}</b><div>${esc(c.signerTitle)}</div></div><div class="stamp">الختم</div></div></div>`;
   }else{
-    h+=`<p class="ocl">نأمل أن ينال عرضنا هذا استحسانكم، ونحن على أتم الاستعداد لمناقشة أي تفاصيل فنية أو تعديلات على الأبعاد والمخططات بما يتناسب مع المساحات الفعلية في الموقع.</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>`;
+    h+=`<div class="oend"><p class="ocl">نأمل أن ينال عرضنا هذا استحسانكم، ونحن على أتم الاستعداد لمناقشة أي تفاصيل فنية أو تعديلات على الأبعاد والمخططات بما يتناسب مع المساحات الفعلية في الموقع.</p><p class="ocl">وتفضلوا بقبول فائق الاحترام والتقدير،،،</p></div>`;
   }
   h+=`<div class="pfoot"><span>الإشاري <span class="num">${esc(o.no||'—')}</span> · الإصدار <span class="num">${o.ver||1}</span></span><span>${full?'العرض الفني والمالي':'عرض مبدئي غير ملزم'}</span><span class="num">${ofDMY(o.date)}</span></div>`;
   return h;
@@ -2517,7 +2533,17 @@ function offView(id,mode){
   <div class="actions"><button class="btn ghost" data-act="offs">القائمة</button>${isMgr()?`<button class="btn ghost danger" data-act="offDel:${esc(id)}">حذف</button>`:''}<button class="btn ghost" data-act="close">إغلاق</button></div>`);
   sheet().classList.add('wide');
 }
-function ofPrintNow(){const o=state.offers.find(x=>x.id===(state.ofv||{}).id);if(o)printDoc(offerHTML(o,state.ofv.mode))}
+function ofPrintNow(){
+  const o=state.offers.find(x=>x.id===(state.ofv||{}).id);if(!o)return;
+  const full=state.ofv.mode==='full',c=company(),logo=typeof c.logo==='string'&&c.logo.startsWith('data:image/')?c.logo:'';
+  const q=v=>String(v==null?'':v).replace(/["\\\n\r]/g,' ');
+  let st=document.getElementById('ofpPage');if(!st){st=document.createElement('style');st.id='ofpPage';document.head.appendChild(st)}
+  const mb='font-family:sans-serif;font-size:9.5px;color:#666;';
+  st.textContent=`@page offer{size:A4;margin:12mm 12mm 18mm;@bottom-right{content:"الإشاري ${q(o.no||'—')} · الإصدار ${+o.ver||1}";${mb}}@bottom-center{content:"صفحة " counter(page) " من " counter(pages);${mb}}@bottom-left{content:"${q(ofDMY(o.date))}";${mb}}}`;
+  printDoc(offerHTML(o,state.ofv.mode));
+  const p=document.querySelector('#printRoot .paper');
+  if(p){p.classList.add('ofp');p.insertAdjacentHTML('afterbegin','<div class="ofp-frame"></div>'+(logo?`<img class="ofp-wm" src="${esc(logo)}" alt="">`:''))}
+}
 
 /* ---------- المحرّر ---------- */
 function ofSync(){

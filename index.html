@@ -466,6 +466,46 @@ input:focus,select:focus,textarea:focus{outline:0;border-color:#2d5483;box-shado
   .paper.ofp .ph{break-inside:avoid}
 }
 
+/* v10: ثيم «المعتمد» — كحلي ونحاسي فاخر (خفيف على الأجهزة الضعيفة: بلا بلور ثقيل، حركة بالـtransform فقط) */
+:root{--primary:#14304f;--accent:#b8893a;--accent2:#dcb86e;--brass:#14304f;--line:#e4dccb;--ink:#172233;--bg:#f4f1ea}
+html,body{background:#f4f1ea}
+body{background:radial-gradient(1100px 480px at 88% -8%,rgba(184,137,58,.16),transparent 62%),radial-gradient(900px 520px at -8% 108%,rgba(20,48,79,.11),transparent 62%),#f4f1ea;background-attachment:fixed}
+#app header.top{background:linear-gradient(135deg,#0c2139 0%,#14304f 55%,#1e4670 100%)!important;border-bottom:0!important;box-shadow:0 8px 26px rgba(12,33,57,.30)}
+#app header.top::after{content:"";position:absolute;left:0;right:0;bottom:0;height:3px;background:linear-gradient(90deg,transparent 0,#dcb86e 20%,#b8893a 50%,#dcb86e 80%,transparent 100%)}
+#app header.top h1{letter-spacing:.2px}
+#menubar .mb.on,.mg.open>.mb{box-shadow:inset 0 -2px 0 #dcb86e}
+.kpi{border-radius:18px;border:1px solid rgba(184,137,58,.20);background:linear-gradient(180deg,#fff 0%,#fcfaf5 100%);box-shadow:0 1px 2px rgba(20,48,79,.05),0 10px 26px -12px rgba(20,48,79,.22)}
+.kpi b{font-weight:800;letter-spacing:.2px}
+.kpi>span{font-weight:600;color:#6a6556}
+.panel{border-radius:20px;border:1px solid rgba(184,137,58,.18);background:linear-gradient(180deg,#fff,#fdfbf7);box-shadow:0 1px 2px rgba(20,48,79,.05),0 14px 32px -16px rgba(20,48,79,.25)}
+.panel>h3{color:#14304f;font-weight:800}
+.panel>h3{position:relative;padding-bottom:10px}.panel>h3::after{content:"";position:absolute;bottom:0;inset-inline-start:0;width:34px;height:3px;border-radius:3px;background:linear-gradient(90deg,#b8893a,#dcb86e)}
+.quick button{border-radius:20px;border:1px solid rgba(184,137,58,.24);background:linear-gradient(180deg,#fff,#fbf7ee);box-shadow:0 1px 2px rgba(20,48,79,.05),0 12px 24px -14px rgba(20,48,79,.30);transition:transform .16s ease,box-shadow .16s ease}
+.quick button:hover,.quick button:focus-visible{transform:translateY(-3px);box-shadow:0 2px 4px rgba(20,48,79,.06),0 18px 30px -14px rgba(184,137,58,.55)}
+.quick button:active{transform:translateY(0) scale(.98)}
+.rgrid .item{border-radius:16px;border-color:rgba(184,137,58,.2);transition:transform .16s ease,box-shadow .16s ease}
+.rgrid .item:hover{transform:translateY(-2px);box-shadow:0 14px 26px -16px rgba(184,137,58,.6)}
+.btn{border-radius:12px;transition:transform .12s ease,filter .12s ease}
+.btn:active{transform:translateY(1px) scale(.985)}
+.btn.brass{background:linear-gradient(180deg,#d4a649 0%,#b8893a 100%);border-color:#8f6a25;color:#1a1204;box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 2px 0 #7a5a1c,0 10px 16px -10px rgba(122,90,28,.8)}
+.btn:not(.ghost):not(.danger):not(.brass){background:linear-gradient(180deg,#25507f 0%,#14304f 100%);border-color:#0c2139;box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 2px 0 #0a1c31,0 10px 16px -10px rgba(10,28,49,.8)}
+nav.tabs[class]{background:#fff;border-top:1px solid rgba(184,137,58,.3);box-shadow:0 -8px 22px -14px rgba(20,48,79,.35)}
+nav.tabs button[aria-current=true]{border-top-color:#b8893a;color:#14304f}
+table th{background:linear-gradient(180deg,#14304f,#1b3d63);color:#fff;font-weight:700}
+table tr:nth-child(even) td{background:rgba(184,137,58,.06)}
+table tr:hover td{background:rgba(184,137,58,.12)}
+input,select,textarea{border-radius:10px!important;border:1px solid #d9d0bd!important;background:#fffefb}
+input:focus,select:focus,textarea:focus{outline:0!important;border-color:#b8893a!important;box-shadow:0 0 0 3px rgba(184,137,58,.22)}
+#sheet{border-radius:22px 22px 0 0;box-shadow:0 -20px 60px -20px rgba(12,33,57,.45)}
+#sheet>h2,#sheet h2{color:#14304f}
+#login{border-radius:24px;border:1px solid rgba(184,137,58,.35);box-shadow:0 30px 70px -28px rgba(12,33,57,.55);background:linear-gradient(180deg,#fff,#fbf8f1);position:relative;overflow:hidden}
+#login::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;background:linear-gradient(90deg,#14304f,#b8893a,#dcb86e,#b8893a,#14304f)}
+#login .brand{color:#14304f;font-weight:800}
+.chip-user{border-radius:999px}
+@keyframes ofRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+main>*,.kpi,.panel{animation:ofRise .35s ease both}
+@media (prefers-reduced-motion:reduce){main>*,.kpi,.panel{animation:none}}
+
 </style>
 
 

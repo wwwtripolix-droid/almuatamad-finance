@@ -666,6 +666,12 @@ html.dark .hbar u{background:#818cf8}
 html.dark .hbar em{background:#1a2547}
 @media(max-width:899px){#app header.top h1{white-space:nowrap;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis}.chip-user#who{max-width:84px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}}
 html.dark nav.tabs button,html.dark nav.tabs button[aria-current=true]{background:transparent!important}
+.setl{background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:9px 12px;margin:6px 0;font-size:14px}
+.setl small{display:block;color:var(--muted);margin-top:2px}
+.setl.ok{background:var(--good-soft);border-color:var(--good);color:var(--good);font-weight:700}
+.setl.ok small{color:var(--good);font-weight:400}
+.setl.warn{background:var(--brass-soft);border-color:var(--brass);color:var(--brass)}
+.pill.in{background:var(--good-soft);color:var(--good)}
 
 </style>
 
@@ -846,7 +852,7 @@ async function authSubmit(){
 async function start(user){
   state.uid=user.id;state.email=user.email;state.meta=user.user_metadata||{};
   state.db=makeDb();
-  ['accounts','parties','txns','staff','requests','proformas','settings','items','employees','offers'].forEach(sub);
+  ['accounts','parties','txns','staff','requests','proformas','settings','items','employees','offers','settlements','guarantees','contracts'].forEach(sub);
   setTimeout(()=>{if(!ready())bootMsg('التحميل يستغرق وقتًا أطول من المعتاد. تحقق من الاتصال، وإن استمر فراجع إعدادات قاعدة البيانات.')},12000);
 }
 (async function(){
@@ -2437,7 +2443,7 @@ ACT.reset3=async()=>{
   const now=Date.now(),L=ACT.reset3.lock||0;
   if(now<L)return setErr('محاولات خاطئة كثيرة. انتظر دقيقة ثم أعد المحاولة.');
   const btn=$('#rsGo');btn.disabled=true;
-  const snap=JSON.stringify(Object.fromEntries([['at',new Date().toISOString()]].concat(['accounts','parties','txns','proformas','staff','settings','items','employees','offers'].map(k=>[k,state[k]||[]]))));
+  const snap=JSON.stringify(Object.fromEntries([['at',new Date().toISOString()]].concat(['accounts','parties','txns','proformas','staff','settings','items','employees','offers','settlements','guarantees','contracts'].map(k=>[k,state[k]||[]]))));
   const r=await sb.rpc('reset_all',{code});
   if(r.error){
     btn.disabled=false;ACT.reset3.n=(ACT.reset3.n||0)+1;
@@ -2816,7 +2822,7 @@ async function ofSave(mode){
     }else{
       const prev=state.offers.find(x=>x.id===o.id);let hist=(prev&&prev.hist)||[],ver=prev?prev.ver||1:1;
       if(prev&&prev.status!=='draft'){const snap=ofClone(prev);delete snap.hist;delete snap.id;hist=hist.concat([{ver,at:Date.now(),by:state.uid,snap}]);ver++;}
-      Object.assign(clean,{ver,hist,status:issue?'sent':'draft',editedAt:Date.now(),editedBy:state.uid});delete clean.accepted;delete clean.pf;
+      Object.assign(clean,{ver,hist,status:issue?'sent':'draft',editedAt:Date.now(),editedBy:state.uid});delete clean.accepted;delete clean.pf;delete clean.audit;
       if(issue)clean.sentAt=Date.now();
       await state.db.doc('offers/'+o.id).set(clean);toast('تم حفظ العرض '+o.no+(ver>1?' — إصدار '+ver:''));const id=o.id;state.of=null;offView(id);
     }
@@ -2905,6 +2911,284 @@ ACT.offDel=async id=>{
 };
 {const _m=menuDef;menuDef=function(){const g=_m();const a=g.find(x=>x.l==='المحاسبة');if(a&&seeAll()&&can('invoices','v'))a.i.splice(Math.min(3,a.i.length),0,['العروض الفنية والمالية','offers']);return g}}
 {const _p=permOK;permOK=function(act){if(act==='offers')return seeAll()&&can('invoices','v');return _p.apply(this,arguments)}}
+/* ====================== التسوية، خطابات الضمان، عقود الاتفاق، تدقيق العروض ====================== */
+state.settlements=[];state.guarantees=[];state.contracts=[];
+const x4dd=d=>Math.round((new Date(d+'T12:00:00')-new Date(today()+'T12:00:00'))/86400000);
+const x4sel=(id,opts,v)=>`<select id="${id}">${opts.map(([k,l])=>`<option value="${esc(k)}" ${k===v?'selected':''}>${esc(l)}</option>`).join('')}</select>`;
+const x4seq=(arr,p)=>{const n=arr.reduce((m,x)=>Math.max(m,x.seq||0),0)+1;return [n,p+'-'+String(n).padStart(3,'0')]};
+const x4nz=s=>String(s==null?'':s).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه');
+const x4can=()=>seeAll();
+function x4print(html,ref){
+  const q=v=>String(v==null?'':v).replace(/["\\\n\r]/g,' ');
+  let st=document.getElementById('ofpPage');if(!st){st=document.createElement('style');st.id='ofpPage';document.head.appendChild(st)}
+  const mb='font-family:sans-serif;font-size:9.5px;color:#666;';
+  st.textContent=`@page offer{size:A4;margin:12mm 12mm 18mm;@bottom-right{content:"${q(ref)}";${mb}}@bottom-center{content:"صفحة " counter(page) " من " counter(pages);${mb}}@bottom-left{content:"${q(ofDMY(today()))}";${mb}}}`;
+  printDoc(html);
+  const c=company(),logo=typeof c.logo==='string'&&c.logo.startsWith('data:image/')?c.logo:'';
+  const p=document.querySelector('#printRoot .paper');
+  if(p){p.classList.add('ofp');p.insertAdjacentHTML('afterbegin','<div class="ofp-frame"></div>'+(logo?`<img class="ofp-wm" src="${esc(logo)}" alt="">`:''))}
+}
+
+/* ---------- 1) التسوية (باللون الأخضر) ---------- */
+function setlState(pid,c){
+  const b=partyBalance(pid,c),has=active().some(t=>t.cur===c&&partyEffect(t,pid)!==0);
+  const last=state.settlements.filter(s=>s.partyId===pid&&s.cur===c).sort((a,b)=>(b.at||0)-(a.at||0))[0];
+  if(b===0)return{k:has?'zero':'none',b};
+  if(last&&last.bal===b)return{k:'settled',b,s:last};
+  if(last)return{k:'after',b,s:last};
+  return{k:'open',b};
+}
+const okPill=t=>`<span class="pill in">✓ ${t}</span>`;
+V.parties.body=function(){
+  const q=(state.pq||'').trim().toLowerCase(),k=state.f.pk;
+  const l=state.parties.filter(p=>(k==='all'||p.kind===k||p.kind==='both')&&(!q||[p.name,p.code,p.phone].join(' ').toLowerCase().includes(q))).sort((a,b)=>a.name.localeCompare(b.name,'ar'));
+  if(!l.length)return '<div class="empty">لا يوجد أطراف مطابقة.</div>';
+  return `<div class="list">${l.map(p=>{
+    let bal='';
+    if(seeAll())bal=Object.keys(CUR).map(c=>{const st=setlState(p.id,c);if(st.k==='none')return '';if(st.k==='zero')return `<div>${okPill('مسدد')}</div>`;
+      const over=p.limit&&p.limit[c]>0&&st.b>p.limit[c];
+      const t=`<div class="${st.b>0?'in':'out'}">${st.b>0?'عليه':'له'} ${money(Math.abs(st.b),c)}${over?' ⚠':''}</div>`;return st.k==='settled'?t+`<div>${okPill('تمت التسوية')}</div>`:t}).join('')||'<span class="note">لا حركات</span>';
+    return `<button class="item" data-act="stmt:party:${p.id}"><div class="l"><b>${esc(p.name)}${p.vip?'<span class="badge">مميز</span>':''}</b><small><span class="num">${esc(p.code||'')}</span> ${p.kind==='supplier'?'مورد':p.kind==='both'?'عميل ومورد':'عميل'}${p.phone?` · <span class="num">${esc(p.phone)}</span>`:''}</small></div><div class="r">${bal}</div></button>`}).join('')}</div>`;
+};
+{const _st=statement;statement=function(kind,id){
+  _st(kind,id);if(kind!=='party'||!seeAll())return;
+  const sh=sheet(),acts=sh.querySelector('.actions');if(!acts)return;
+  const rows=Object.keys(CUR).map(c=>{
+    const st=setlState(id,c);if(st.k==='none')return '';
+    let tag,btn='';
+    if(st.k==='zero')tag=`<div class="setl ok">✓ الحساب مسدد بالكامل بالـ${CUR[c].n}</div>`;
+    else if(st.k==='settled'){tag=`<div class="setl ok">✓ تمت التسوية بتاريخ <span class="num">${esc(st.s.date)}</span> برصيد ${st.b>0?'عليه':'له'} ${money(Math.abs(st.b),c)}${st.s.note?` · ${esc(st.s.note)}`:''}<small>سجّلها ${esc(staffName(st.s.by))}</small></div>`;btn=isMgr()?`<button class="btn ghost" data-act="unsettle:${esc(st.s.id)}:${esc(id)}">إلغاء التسوية</button>`:''}
+    else{
+      tag=st.k==='after'?`<div class="setl warn">سُوّي هذا الحساب سابقًا بتاريخ <span class="num">${esc(st.s.date)}</span> ثم تغيّر الرصيد بحركات لاحقة. الرصيد الآن ${st.b>0?'عليه':'له'} ${money(Math.abs(st.b),c)}</div>`:`<div class="setl">الرصيد المفتوح: ${st.b>0?'عليه':'له'} ${money(Math.abs(st.b),c)}</div>`;
+      btn=`<button class="btn" data-act="settle:${esc(id)}:${c}">تسوية الحساب (${c})</button>`;
+    }
+    return tag+(btn?`<div class="actions" style="margin:6px 0 10px">${btn}</div>`:'');
+  }).join('');
+  if(rows)acts.insertAdjacentHTML('beforebegin',`<h3 style="margin:14px 0 6px">التسوية</h3>${rows}`);
+};}
+ACT.settle=arg=>{
+  const [pid,c]=arg.split(':'),b=partyBalance(pid,c);if(!b||!seeAll())return;
+  openSheet(`<h2>تسوية حساب ${esc(partyName(pid))}</h2><div id="err"></div>
+  <div class="amount-big ${b>0?'in':'out'}">${b>0?'عليه':'له'} ${money(Math.abs(b),c)}</div>
+  <p class="note">يسجّل هذا الإجراء أن الحساب سُوّي والتزم الطرفان بالرصيد أعلاه (بحوالة أو مقاصة أو اتفاق). يظهر الحساب بالأخضر «تمت التسوية»، ولا يغيّر الأرصدة. إن سُجّلت حركة جديدة بعد ذلك ظهر تنبيه بأن الرصيد تغيّر.</p>
+  ${fld('st-date','تاريخ التسوية',`<input id="st-date" type="date" value="${today()}">`)}
+  ${fld('st-note','مرجع التسوية (رقم حوالة أو مقاصة أو محضر اتفاق)','<input id="st-note">')}
+  <div class="actions"><button class="btn ghost" data-act="stmt:party:${esc(pid)}">رجوع</button><button class="btn" id="stGo" data-act="settleGo:${esc(pid)}:${c}">تأكيد التسوية</button></div>`);
+};
+ACT.settleGo=async arg=>{
+  const [pid,c]=arg.split(':'),b=partyBalance(pid,c);if(!b)return;const bt=$('#stGo');bt.disabled=true;
+  try{await state.db.doc('settlements/'+uid8()).set({partyId:pid,cur:c,bal:b,date:gv('st-date')||today(),note:gv('st-note'),by:state.uid,at:Date.now()});toast('سُجّلت التسوية');statement('party',pid)}
+  catch(e){bt.disabled=false;setErr('تعذر الحفظ. تأكد من صلاحيتك.')}
+};
+ACT.unsettle=async arg=>{
+  const [sid,pid]=arg.split(':'),b=sheet().querySelector(`[data-act="unsettle:${sid}:${pid}"]`);
+  if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الإلغاء';return}
+  try{await state.db.doc('settlements/'+sid).delete();toast('أُلغيت التسوية');statement('party',pid)}catch(e){toast('تعذر الإلغاء')}
+};
+
+/* ---------- 2) خطابات الضمان ---------- */
+const GU_TYPES=['ضمان ابتدائي','ضمان نهائي','ضمان دفعة مقدمة','ضمان صيانة','أخرى'];
+const GU_ST={active:['ساري','in'],extended:['مُمدَّد','in'],released:['مُفرَج عنه',''],expired:['منتهي','out'],forfeited:['مُصادَر','out']};
+function guState(g){const d=x4dd(g.expiry||'9999-12-31');return (g.status==='active'||g.status==='extended')&&d<0?'expired':g.status}
+let V_gu_q='',V_ct_q='';
+function openGuarantees(){
+  const q=x4nz(V_gu_q);
+  const l=state.guarantees.filter(g=>!q||x4nz([g.no,g.benef,g.project,g.bank,g.ref].join(' ')).includes(q)).sort((a,b)=>(a.expiry||'').localeCompare(b.expiry||''));
+  const live=l.filter(g=>['active','extended'].includes(guState(g))),tot={};live.forEach(g=>tot[g.cur]=(tot[g.cur]||0)+g.amt);
+  openSheet(`<h2>خطابات الضمان</h2>
+  <div class="bar"><input id="gu-q" placeholder="بحث بالرقم أو المستفيد أو المصرف" value="${esc(V_gu_q)}"></div>
+  <div class="actions" style="margin:10px 0"><button class="btn ghost" data-act="close">إغلاق</button><button class="btn" data-act="guNew">+ خطاب ضمان</button></div>
+  ${Object.keys(tot).length?`<div class="setl"><b>الضمانات السارية</b>${Object.keys(tot).map(c=>`<div class="kv"><span>${CUR[c].n}</span><b>${money(tot[c],c)}</b></div>`).join('')}</div>`:''}
+  ${l.length?`<div class="list">${l.map(g=>{const st=guState(g),d=x4dd(g.expiry||'9999-12-31'),soon=['active','extended'].includes(st)&&d<=30;
+    return `<button class="item" data-act="guEdit:${esc(g.id)}"><div class="l"><b>${esc(g.benef)} — ${esc(g.type)}</b><small><span class="pill ${GU_ST[st][1]}">${GU_ST[st][0]}</span><span class="num">${esc(g.no)}</span> · ينتهي <span class="num">${esc(g.expiry||'—')}</span>${soon?` <span class="pill out">خلال ${d} يوم</span>`:''}</small></div><div class="r">${money(g.amt,g.cur)}</div></button>`}).join('')}</div>`:'<div class="empty">لا توجد خطابات ضمان. اضغط «+ خطاب ضمان».</div>'}`);
+  sheet().classList.add('wide');
+}
+ACT.guars=()=>{if(x4can())openGuarantees()};
+function guForm(g){
+  g=g||{contractId:'',type:GU_TYPES[1],benef:'',project:'',amt:0,cur:'LYD',bank:'',issue:today(),expiry:'',status:'active',ref:'',note:''};
+  openSheet(`<h2>${g.id?'خطاب الضمان '+esc(g.no):'خطاب ضمان جديد'}</h2><div id="err"></div>
+  ${fld('gu-type','نوع الضمان',x4sel('gu-type',GU_TYPES.map(x=>[x,x]),g.type))}
+  ${fld('gu-benef','المستفيد (الجهة المطلوب لصالحها الضمان)',`<input id="gu-benef" list="gu-pl" value="${esc(g.benef)}"><datalist id="gu-pl">${state.parties.map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`)}
+  ${fld('gu-contract','العقد المرتبط (اختياري)',x4sel('gu-contract',[['','— بدون —']].concat(state.contracts.map(c=>[c.id,`${c.no} — ${c.cname}`])),g.contractId||''))}
+  ${fld('gu-project','المشروع أو العقد',`<input id="gu-project" value="${esc(g.project)}">`)}
+  <div class="grid2">${fld('gu-amt','قيمة الضمان',`<input id="gu-amt" inputmode="decimal" value="${g.amt?g.amt/1000:''}">`)}<div class="f"><label>العملة</label>${seg('gucur',[['LYD','دينار'],['USD','دولار']],g.cur)}</div></div>
+  ${fld('gu-bank','المصرف المُصدِر',`<input id="gu-bank" list="gu-bl" value="${esc(g.bank)}"><datalist id="gu-bl">${state.accounts.filter(a=>a.type==='bank').map(a=>`<option value="${esc(a.name)}">`).join('')}</datalist>`)}
+  <div class="grid2">${fld('gu-issue','تاريخ الإصدار',`<input id="gu-issue" type="date" value="${esc(g.issue)}">`)}${fld('gu-expiry','تاريخ الانتهاء',`<input id="gu-expiry" type="date" value="${esc(g.expiry)}">`)}</div>
+  ${fld('gu-status','الحالة',x4sel('gu-status',Object.entries(GU_ST).map(([k,v])=>[k,v[0]]),g.status))}
+  ${fld('gu-ref','المرجع (رقم الخطاب لدى المصرف أو رقم العرض/العقد)',`<input id="gu-ref" value="${esc(g.ref)}">`)}
+  ${fld('gu-note','ملاحظات',`<textarea id="gu-note" rows="2">${esc(g.note)}</textarea>`)}
+  ${g.id?`<div class="actions"><button class="btn brass" data-act="guPdf:${esc(g.id)}">طباعة طلب إصدار الضمان / PDF</button></div>`:''}
+  <div class="actions"><button class="btn ghost" data-act="guars">رجوع</button><button class="btn" id="guGo" data-act="guSave:${esc(g.id||'')}">حفظ</button></div>
+  ${g.id&&isMgr()?`<div class="actions"><button class="btn ghost danger" data-act="guDel:${esc(g.id)}">حذف الخطاب</button></div>`:''}`);
+}
+ACT.guNew=()=>guForm();
+ACT.guEdit=id=>{const g=state.guarantees.find(x=>x.id===id);if(g)guForm(g)};
+ACT.guSave=async id=>{
+  const d={type:gv('gu-type'),benef:gv('gu-benef'),project:gv('gu-project'),amt:toMilli(gv('gu-amt')),cur:rv('gucur')||'LYD',bank:gv('gu-bank'),issue:gv('gu-issue'),expiry:gv('gu-expiry'),status:gv('gu-status'),contractId:gv('gu-contract'),ref:gv('gu-ref'),note:sheet().querySelector('#gu-note').value.trim()};
+  if(!d.benef)return setErr('اكتب اسم المستفيد.');if(!(d.amt>0))return setErr('اكتب قيمة الضمان.');if(!d.expiry)return setErr('اختر تاريخ الانتهاء.');
+  if(d.issue&&d.expiry<d.issue)return setErr('تاريخ الانتهاء قبل تاريخ الإصدار.');
+  $('#guGo').disabled=true;
+  try{
+    if(id)await state.db.doc('guarantees/'+id).update(Object.assign(d,{editedAt:Date.now(),editedBy:state.uid}));
+    else{const [seq,no]=x4seq(state.guarantees,'ض');await state.db.doc('guarantees/'+uid8()).set(Object.assign(d,{seq,no,by:state.uid,at:Date.now()}))}
+    toast('تم حفظ خطاب الضمان');openGuarantees();
+  }catch(e){$('#guGo').disabled=false;setErr('تعذر الحفظ. تأكد من صلاحيتك.')}
+};
+ACT.guDel=async id=>{const b=sheet().querySelector(`[data-act="guDel:${id}"]`);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الحذف';return}
+  try{await state.db.doc('guarantees/'+id).delete();toast('حُذف الخطاب');openGuarantees()}catch(e){toast('تعذر الحذف')}};
+
+/* ---------- 3) عقود الاتفاق ---------- */
+const CT_ST={draft:['مسودة',''],active:['ساري','in'],done:['منتهٍ',''],cancelled:['ملغى','out']};
+function openContracts(){
+  const q=x4nz(V_ct_q);
+  const l=state.contracts.filter(c=>!q||x4nz([c.no,c.cname,c.title,c.offerNo].join(' ')).includes(q)).sort((a,b)=>(b.seq||0)-(a.seq||0));
+  openSheet(`<h2>عقود الاتفاق</h2>
+  <div class="bar"><input id="ct-q" placeholder="بحث بالرقم أو العميل أو الموضوع" value="${esc(V_ct_q)}"></div>
+  <div class="actions" style="margin:10px 0"><button class="btn ghost" data-act="close">إغلاق</button><button class="btn" data-act="ctNew">+ عقد اتفاق</button></div>
+  ${l.length?`<div class="list">${l.map(c=>`<button class="item" data-act="ctEdit:${esc(c.id)}"><div class="l"><b>${esc(c.cname)} — ${esc(c.title)}</b><small><span class="pill ${CT_ST[c.status||'draft'][1]}">${CT_ST[c.status||'draft'][0]}</span><span class="num">${esc(c.no)}</span>${c.offerNo?` · العرض <span class="num">${esc(c.offerNo)}</span>`:''}${c.signed?' · <span class="in">موقّع</span>':' · غير موقّع'}</small></div><div class="r">${c.amt?money(c.amt,c.cur):'—'}</div></button>`).join('')}</div>`:'<div class="empty">لا توجد عقود. اضغط «+ عقد اتفاق» أو أنشئ عقدًا من عرض معتمد.</div>'}`);
+  sheet().classList.add('wide');
+}
+ACT.contracts=()=>{if(x4can())openContracts()};
+document.addEventListener('input',e=>{
+  if(e.target.id==='ct-q'||e.target.id==='gu-q'){
+    const ct=e.target.id==='ct-q';if(ct)V_ct_q=e.target.value.trim();else V_gu_q=e.target.value.trim();
+    const p=e.target.selectionStart;ct?openContracts():openGuarantees();const i=$(ct?'#ct-q':'#gu-q');if(i){i.focus();i.setSelectionRange(p,p)}
+  }
+});
+function ctForm(c){
+  c=c||{title:'',cname:'',addr2:'',rep2:'',phone2:'',place:'',penalty:'',offerId:'',offerNo:'',amt:0,cur:'LYD',date:today(),start:'',end:'',pay:'',warr:2,status:'draft',signed:false,note:''};
+  const offs=state.offers.filter(o=>o.status==='accepted'||o.status==='sent').sort((a,b)=>(b.seq||0)-(a.seq||0));
+  openSheet(`<h2>${c.id?'عقد الاتفاق '+esc(c.no):'عقد اتفاق جديد'}</h2><div id="err"></div>
+  ${fld('ct-offer','العرض المرتبط (اختياري)',x4sel('ct-offer',[['','— بدون —']].concat(offs.map(o=>[o.id,`${o.no} — ${o.cname}`])),c.offerId))}
+  ${fld('ct-cname','الطرف الثاني (العميل)',`<input id="ct-cname" list="ct-pl" value="${esc(c.cname)}"><datalist id="ct-pl">${state.parties.filter(p=>p.kind!=='supplier').map(p=>`<option value="${esc(p.name)}">`).join('')}</datalist>`)}
+  ${fld('ct-rep2','ممثل الطرف الثاني وصفته',`<input id="ct-rep2" value="${esc(c.rep2||'')}">`)}
+  <div class="grid2">${fld('ct-addr2','عنوان الطرف الثاني',`<input id="ct-addr2" value="${esc(c.addr2||'')}">`)}${fld('ct-phone2','هاتفه',`<input id="ct-phone2" inputmode="tel" value="${esc(c.phone2||'')}">`)}</div>
+  ${fld('ct-title','موضوع العقد',`<input id="ct-title" value="${esc(c.title)}" placeholder="مثال: توريد وتركيب معمل كيمياء">`)}
+  <div class="grid2">${fld('ct-amt','قيمة العقد',`<input id="ct-amt" inputmode="decimal" value="${c.amt?c.amt/1000:''}">`)}<div class="f"><label>العملة</label>${seg('ctcur',[['LYD','دينار'],['USD','دولار']],c.cur)}</div></div>
+  <div class="grid2">${fld('ct-date','تاريخ العقد',`<input id="ct-date" type="date" value="${esc(c.date)}">`)}${fld('ct-warr','مدة الضمان (سنوات)',`<input id="ct-warr" inputmode="numeric" value="${esc(c.warr)}">`)}</div>
+  <div class="grid2">${fld('ct-start','بداية التنفيذ',`<input id="ct-start" type="date" value="${esc(c.start)}">`)}${fld('ct-end','نهاية التنفيذ',`<input id="ct-end" type="date" value="${esc(c.end)}">`)}</div>
+  <div class="grid2">${fld('ct-place','موقع التنفيذ والتسليم',`<input id="ct-place" value="${esc(c.place||'')}">`)}${fld('ct-penalty','غرامة التأخير % عن كل أسبوع (اختياري)',`<input id="ct-penalty" inputmode="decimal" value="${esc(c.penalty||'')}">`)}</div>
+  ${fld('ct-pay','شروط وجدول الدفع',`<textarea id="ct-pay" rows="3">${esc(c.pay)}</textarea>`)}
+  ${fld('ct-status','الحالة',x4sel('ct-status',Object.entries(CT_ST).map(([k,v])=>[k,v[0]]),c.status||'draft'))}
+  <div class="f"><label>تم توقيع العقد من الطرفين</label>${seg('ctsig',[['y','نعم'],['n','لا']],c.signed?'y':'n')}</div>
+  ${fld('ct-note','ملاحظات',`<textarea id="ct-note" rows="2">${esc(c.note)}</textarea>`)}
+  ${c.id?`<div class="actions"><button class="btn brass" data-act="ctPdf:${esc(c.id)}">طباعة نص العقد / PDF</button></div>`:''}
+  <div class="actions"><button class="btn ghost" data-act="contracts">رجوع</button><button class="btn" id="ctGo" data-act="ctSave:${esc(c.id||'')}">حفظ</button></div>
+  ${c.id&&isMgr()?`<div class="actions"><button class="btn ghost danger" data-act="ctDel:${esc(c.id)}">حذف العقد</button></div>`:''}`);
+}
+ACT.ctNew=()=>ctForm();
+ACT.ctEdit=id=>{const c=state.contracts.find(x=>x.id===id);if(c)ctForm(c)};
+ACT.ctNewFromOffer=id=>{
+  const o=state.offers.find(x=>x.id===id);if(!o)return;
+  const T=ofTotals(o);(o.lines||[]).filter(l=>l.mode!=='item'&&o.accepted&&(o.accepted.lines||[]).includes(l.id)).forEach(l=>T[l.cur||'LYD']+=ofNm(l));
+  const cur=T.USD>T.LYD?'USD':'LYD',pay=(o.pay||[]).map((p,i)=>+p>0?`${p}% ${(o.payl||[])[i]||''}`:'').filter(Boolean).join('\n');
+  ctForm({title:o.subject,cname:o.cname,offerId:o.id,offerNo:o.no,amt:T[cur]||0,cur,date:today(),start:'',end:'',pay,warr:o.warr||2,status:'draft',signed:false,note:''});
+};
+ACT.ctSave=async id=>{
+  const of=state.offers.find(x=>x.id===gv('ct-offer'));
+  const d={offerId:gv('ct-offer'),offerNo:of?of.no:'',cname:gv('ct-cname'),rep2:gv('ct-rep2'),addr2:gv('ct-addr2'),phone2:gv('ct-phone2'),place:gv('ct-place'),penalty:gv('ct-penalty'),title:gv('ct-title'),amt:toMilli(gv('ct-amt')),cur:rv('ctcur')||'LYD',date:gv('ct-date')||today(),warr:parseInt(gv('ct-warr'))||2,start:gv('ct-start'),end:gv('ct-end'),pay:sheet().querySelector('#ct-pay').value.trim(),status:gv('ct-status'),signed:rv('ctsig')==='y',note:sheet().querySelector('#ct-note').value.trim()};
+  if(!d.cname)return setErr('اكتب اسم العميل.');if(!d.title)return setErr('اكتب موضوع العقد.');
+  if(d.start&&d.end&&d.end<d.start)return setErr('نهاية التنفيذ قبل بدايته.');
+  $('#ctGo').disabled=true;
+  try{
+    if(id)await state.db.doc('contracts/'+id).update(Object.assign(d,{editedAt:Date.now(),editedBy:state.uid}));
+    else{const [seq,no]=x4seq(state.contracts,'ع');await state.db.doc('contracts/'+uid8()).set(Object.assign(d,{seq,no,by:state.uid,at:Date.now()}))}
+    toast('تم حفظ العقد');openContracts();
+  }catch(e){$('#ctGo').disabled=false;setErr('تعذر الحفظ. تأكد من صلاحيتك.')}
+};
+ACT.ctDel=async id=>{const b=sheet().querySelector(`[data-act="ctDel:${id}"]`);if(b.dataset.sure!=='1'){b.dataset.sure='1';b.textContent='اضغط مرة أخرى لتأكيد الحذف';return}
+  try{await state.db.doc('contracts/'+id).delete();toast('حُذف العقد');openContracts()}catch(e){toast('تعذر الحذف')}};
+
+/* ---------- 4) تدقيق العروض ---------- */
+const AUD_CHK=['اسم العميل والموضوع والتاريخ صحيحة','الكميات والأسعار والعملات صحيحة والإجماليات مطابقة','الأبعاد والمواصفات الفنية مطابقة لطلب العميل','شروط الدفع (مجموعها 100%) ومدة الضمان والتسليم صحيحة','المقاطع الفنية خالية من أخطاء الإملاء والادعاءات غير المثبتة'];
+const AUD_ST={pending:['بانتظار التدقيق',''],approved:['مُدقَّق ومعتمد','in'],returned:['أُعيد للتعديل','out']};
+{const _ov=offView;offView=function(id,mode){
+  _ov(id,mode);const o=state.offers.find(x=>x.id===id);if(!o)return;
+  const a=o.audit,st=a?a.status:(o.status==='draft'?'pending':'');
+  const dp=sheet().querySelector('.dpreview');if(!dp)return;
+  if(st)dp.insertAdjacentHTML('beforebegin',`<div class="setl ${st==='approved'?'ok':st==='returned'?'warn':''}"><b>التدقيق:</b> ${AUD_ST[st][0]}${a&&a.at?` · <span class="num">${new Date(a.at).toLocaleDateString('en-GB')}</span> · ${esc(staffName(a.by))}`:''}${a&&a.note?`<small>${esc(a.note)}</small>`:''}${o.status==='draft'&&seeAll()?`<div class="actions" style="margin-top:8px"><button class="btn ghost" data-act="offAudit:${esc(id)}">${st==='approved'?'إعادة التدقيق':'تدقيق العرض'}</button></div>`:''}</div>`);
+  if(o.status==='accepted'&&seeAll()){const ex=state.contracts.find(c=>c.offerId===id),acts=sheet().querySelectorAll('.actions')[2];
+    if(acts)acts.insertAdjacentHTML('afterbegin',ex?`<button class="btn ghost" data-act="ctEdit:${esc(ex.id)}">عقد الاتفاق ${esc(ex.no)}</button>`:`<button class="btn" data-act="ctNewFromOffer:${esc(id)}">إنشاء عقد اتفاق</button>`)}
+};}
+ACT.offAudit=id=>{
+  const o=state.offers.find(x=>x.id===id);if(!o||!seeAll())return;const v=ofVal(o,true);
+  const chk=(o.audit&&o.audit.checks)||[];
+  openSheet(`<h2>تدقيق العرض ${esc(o.no||'')}</h2><div id="err"></div>
+  ${v?`<div class="err">ملاحظة آلية: ${esc(v)}</div>`:'<p class="note">اجتاز العرض الفحص الآلي (الأسعار والكميات والدفعات).</p>'}
+  <div class="setl">${AUD_CHK.map((t,i)=>`<label class="kv" style="cursor:pointer"><span><input type="checkbox" class="aud" value="${i}" ${chk.includes(i)?'checked':''}> ${esc(t)}</span></label>`).join('')}</div>
+  ${fld('au-note','ملاحظات المدقق',`<textarea id="au-note" rows="3">${esc((o.audit&&o.audit.note)||'')}</textarea>`)}
+  <div class="actions"><button class="btn ghost" data-act="offView:${esc(id)}">رجوع</button><button class="btn ghost danger" data-act="offAuditGo:${esc(id)}:returned">إعادة للتعديل</button><button class="btn" data-act="offAuditGo:${esc(id)}:approved">اعتماد التدقيق</button></div>`);
+};
+ACT.offAuditGo=async arg=>{
+  const [id,st]=arg.split(':'),o=state.offers.find(x=>x.id===id);if(!o)return;
+  const checks=[...sheet().querySelectorAll('.aud:checked')].map(e=>+e.value),note=sheet().querySelector('#au-note').value.trim();
+  if(st==='approved'){const v=ofVal(o,true);if(v)return setErr(v);if(checks.length<AUD_CHK.length)return setErr('أكمل جميع بنود التدقيق قبل الاعتماد.')}
+  if(st==='returned'&&!note)return setErr('اكتب سبب الإعادة في الملاحظات.');
+  try{await state.db.doc('offers/'+id).update({audit:{status:st,checks,note,by:state.uid,at:Date.now()}});toast(st==='approved'?'اعتُمد التدقيق':'أُعيد العرض للتعديل');offView(id)}catch(e){setErr('تعذر الحفظ.')}
+};
+{const _oi=ACT.offIssue;ACT.offIssue=function(id){
+  const o=state.offers.find(x=>x.id===id);
+  if(o&&o.status==='draft'&&!(o.audit&&o.audit.status==='approved')){toast('يلزم تدقيق العرض واعتماده قبل الإصدار للعميل');return}
+  return _oi.apply(this,arguments);
+}}
+/* حفظ تعديل عرض مُصدَر يلغي التدقيق السابق (يُعاد التدقيق) — يتم في ofSave بحذف audit */
+
+/* ---------- القائمة والصلاحيات ---------- */
+{const _m=menuDef;menuDef=function(){const g=_m();const a=g.find(x=>x.l==='المحاسبة');if(a&&seeAll()){const i=a.i.findIndex(x=>x[1]==='offers');a.i.splice(i>=0?i+1:a.i.length,0,['عقود الاتفاق','contracts'],['خطابات الضمان','guars'])}return g}}
+{const _p=permOK;permOK=function(act){if(act==='contracts'||act==='guars')return seeAll();return _p.apply(this,arguments)}}
+
+/* ---------- نصوص العقد وطلب الضمان ---------- */
+function contractHTML(c){
+  const co=company(),amt=c.amt?`${fmt(c.amt,c.cur)} ${CUR[c.cur].n} (${tafqeet(c.amt,c.cur)})`:'يُحدَّد بملحق مكتوب';
+  const per=c.start||c.end?`تبدأ مدة التنفيذ من <span class="num">${ofDMY(c.start)||'تاريخ استلام الدفعة الأولى'}</span>${c.end?` وتنتهي في <span class="num">${ofDMY(c.end)}</span>`:''}.`:'تُحدَّد مدة التنفيذ بالتنسيق بين الطرفين من تاريخ سداد الدفعة الأولى واعتماد المخططات.';
+  const pay=String(c.pay||'').split('\n').map(x=>x.trim()).filter(Boolean);
+  let n=0;const H=t=>`<h5>المادة (${++n}) : ${t}</h5>`;
+  return `${letterhead()}<div class="ptitle"><b>عقد اتفاق</b><span>${esc(c.title)}</span></div>
+  <div class="ometa"><div><b>رقم العقد :</b> <span class="num">${esc(c.no||'—')}</span></div><div><b>التاريخ :</b> <span class="num">${ofDMY(c.date)}</span></div></div>
+  <p>أُبرم هذا العقد بين كل من:</p>
+  <p><b>الطرف الأول:</b> ${esc(co.name)} ${esc(co.sub)}، وعنوانها ${esc(co.addr)}، هاتف <span class="num">${esc(co.phone)}</span>${co.reg1?`، سجل تجاري <span class="num">${esc(co.reg1)}</span>`:''}، ويمثلها في هذا العقد السيد/ ${esc(co.signer)} بصفته ${esc(co.signerTitle)}.</p>
+  <p><b>الطرف الثاني:</b> ${esc(c.cname)}${c.addr2?`، وعنوانه ${esc(c.addr2)}`:''}${c.phone2?`، هاتف <span class="num">${esc(c.phone2)}</span>`:''}${c.rep2?`، ويمثله ${esc(c.rep2)}`:''}.</p>
+  <p>وبعد أن أقرّ الطرفان بأهليتهما القانونية للتعاقد، اتفقا على ما يلي:</p>
+  ${H('التمهيد')}<p>يُعدّ التمهيد أعلاه${c.offerNo?` والعرض الفني والمالي رقم <span class="num">${esc(c.offerNo)}</span> المقدم من الطرف الأول والمعتمد من الطرف الثاني`:''} جزءًا لا يتجزأ من هذا العقد ومكملًا له، وعند التعارض يُعمل بنصوص هذا العقد.</p>
+  ${H('موضوع العقد')}<p>يلتزم الطرف الأول بتصنيع وتوريد وتركيب وتجهيز: ${esc(c.title)}${c.place?`، وذلك في ${esc(c.place)}`:''}، وفق المواصفات والمخططات والأبعاد الواردة في العرض المعتمد.</p>
+  ${H('قيمة العقد')}<p>القيمة الإجمالية للعقد: <b>${amt}</b>، وهي شاملة التصنيع والتوريد والتركيب ما لم يُنصّ على خلاف ذلك كتابةً.</p>
+  ${H('شروط الدفع')}${pay.length?`<ul class="obl">${pay.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:'<p>يُسدَّد المبلغ وفق ما يتفق عليه الطرفان كتابةً.</p>'}
+  ${H('مدة التنفيذ')}<p>${per} ويُمدَّد الأجل بقدر التأخير الناشئ عن تأخر الطرف الثاني في السداد أو في تسليم الموقع أو اعتماد المخططات أو عن القوة القاهرة.</p>
+  ${H('التزامات الطرف الأول')}<ul class="obl"><li>تنفيذ الأعمال وفق المواصفات المعتمدة وأصول الصنعة.</li><li>استخدام مواد مطابقة للمواصفات الواردة في العرض.</li><li>تسليم الأعمال جاهزة للاستخدام بعد التركيب والتشغيل التجريبي.</li></ul>
+  ${H('التزامات الطرف الثاني')}<ul class="obl"><li>سداد الدفعات في مواعيدها.</li><li>تجهيز الموقع وإتاحته للطرف الأول، وتوفير التمديدات اللازمة للكهرباء والماء والصرف قبل بدء التركيب.</li><li>اعتماد المخططات والمقاسات في الآجال المتفق عليها.</li><li>استلام الأعمال بمحضر استلام موقّع عند إتمامها.</li></ul>
+  ${H('الضمان')}<p>يضمن الطرف الأول الأعمال لمدة ${(+c.warr||2)===2?'سنتين (2)':(+c.warr)+' سنوات'} من تاريخ محضر الاستلام، ويشمل عيوب التصنيع والمواد. ويُستثنى سوء الاستخدام والتعديل أو الإصلاح من غير الطرف الأول والعوامل الخارجية والقوة القاهرة.</p>
+  ${+c.penalty>0?`${H('غرامة التأخير')}<p>إذا تأخر الطرف الأول عن موعد التسليم المحدد لسبب يرجع إليه وحده، فيستحق الطرف الثاني غرامة قدرها <b><span class="num">${esc(c.penalty)}%</span></b> من قيمة العقد عن كل أسبوع تأخير، بحد أقصى <span class="num">10%</span> من قيمة العقد، بعد إنذار كتابي.</p>`:''}
+  ${H('القوة القاهرة')}<p>لا يُسأل أي من الطرفين عن التأخير أو عدم التنفيذ إذا كان سببه قوة قاهرة خارجة عن إرادته، على أن يخطر الطرف الآخر كتابةً خلال سبعة أيام من حدوثها.</p>
+  ${H('إنهاء العقد')}<p>لأي من الطرفين طلب إنهاء العقد إذا أخلّ الآخر بالتزاماته الجوهرية ولم يعالج الإخلال خلال خمسة عشر يومًا من إنذاره كتابةً، وتُسوّى المستحقات عن الأعمال المنفذة فعليًا.</p>
+  ${H('تسوية النزاعات والقانون الواجب التطبيق')}<p>يُحلّ أي خلاف ينشأ عن العقد ودّيًا، فإن تعذّر ذلك خلال ثلاثين يومًا، فالمحاكم المختصة في طرابلس هي المختصة، ويسري القانون الليبي.</p>
+  ${H('أحكام عامة')}<p>لا يُعدّل هذا العقد إلا بملحق مكتوب موقّع من الطرفين. حُرّر من نسختين أصليتين، بيد كل طرف نسخة للعمل بموجبها.</p>
+  ${c.note?`<h5>ملاحظات خاصة</h5><p>${esc(c.note)}</p>`:''}
+  <div class="oend"><div class="psign"><div class="sig"><i></i><b>الطرف الأول</b><div>${esc(co.signer)} — ${esc(co.signerTitle)}</div></div><div class="stamp">الختم</div><div class="sig"><i></i><b>الطرف الثاني</b><div>${esc(c.rep2||c.cname)}</div></div></div></div>`;
+}
+ACT.ctPdf=id=>{const c=state.contracts.find(x=>x.id===id);if(c)x4print(contractHTML(c),`عقد اتفاق ${c.no}`)};
+function guLetterHTML(g){
+  const co=company(),c=state.contracts.find(x=>x.id===g.contractId);
+  return `${letterhead()}<div class="ometa"><div><b>التاريخ :</b> <span class="num">${ofDMY(today())}</span></div><div><b>الإشاري :</b> <span class="num">${esc(g.no||'—')}</span></div></div>
+  <p class="oto"><b>السادة / ${esc(g.bank||'..................')}</b> المحترمين،</p><p>تحية طيبة وبعد،</p>
+  <h4 class="osec">الموضوع : طلب إصدار خطاب ضمان</h4>
+  <p>نرجو من سيادتكم التكرم بإصدار خطاب ضمان مصرفي بالبيانات التالية، على حسابنا لديكم:</p>
+  <table class="otb"><tr><th style="width:34%">البيان</th><th>التفاصيل</th></tr>
+  <tr><td><b>نوع الضمان</b></td><td>${esc(g.type)}</td></tr>
+  <tr><td><b>المستفيد</b></td><td>${esc(g.benef)}</td></tr>
+  <tr><td><b>المشروع / العقد</b></td><td>${esc(g.project||'—')}${c?` — عقد رقم <span class="num">${esc(c.no)}</span>`:''}</td></tr>
+  <tr><td><b>قيمة الضمان</b></td><td>${fmt(g.amt,g.cur)} ${CUR[g.cur].n} (${esc(tafqeet(g.amt,g.cur))})</td></tr>
+  <tr><td><b>تاريخ الإصدار المطلوب</b></td><td><span class="num">${ofDMY(g.issue)||'—'}</span></td></tr>
+  <tr><td><b>تاريخ انتهاء الضمان</b></td><td><span class="num">${ofDMY(g.expiry)}</span></td></tr>
+  ${g.ref?`<tr><td><b>المرجع</b></td><td>${esc(g.ref)}</td></tr>`:''}</table>
+  <p>وتفضلوا بقبول فائق الاحترام والتقدير،،،</p>
+  <div class="oend"><div class="psign"><div class="sig"><i></i><b>${esc(co.signer)}</b><div>${esc(co.signerTitle)}</div><div>${esc(co.name)}</div></div><div class="stamp">الختم</div></div></div>`;
+}
+ACT.guPdf=id=>{const g=state.guarantees.find(x=>x.id===id);if(g)x4print(guLetterHTML(g),`طلب إصدار خطاب ضمان ${g.no}`)};
+{const _os=ofSave;ofSave=function(mode){
+  const o=state.of;
+  if(mode==='issue'&&o&&(!o.id||o.status==='draft')){toast('احفظ العرض كمسودة ثم دقّقه واعتمده قبل الإصدار للعميل');return}
+  return _os.apply(this,arguments);
+}}
 
 /* ===== v12: الوضع الليلي + البحث الشامل (Ctrl K) ===== */
 (function(){
@@ -2930,7 +3214,7 @@ ACT.offDel=async id=>{
   /* ---- البحث ---- */
   const norm=s=>String(s==null?'':s).toLowerCase().replace(/[\u064B-\u065F\u0670\u0640]/g,'').replace(/[أإآ]/g,'ا').replace(/ى/g,'ي').replace(/ة/g,'ه').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/\s+/g,' ').trim();
   let IDX=[],RES=[],SEL=0;
-  const KIND={cmd:'الشاشات والإجراءات',tx:'الحركات والسندات',pf:'الفواتير والعروض',off:'العروض الفنية',party:'العملاء والموردون',item:'الأصناف',emp:'الموظفون'};
+  const KIND={cmd:'الشاشات والإجراءات',tx:'الحركات والسندات',pf:'الفواتير والعروض',off:'العروض الفنية',ct:'عقود الاتفاق',gu:'خطابات الضمان',party:'العملاء والموردون',item:'الأصناف',emp:'الموظفون'};
   function build(){
     const L=[];
     try{menuDef().forEach(g=>g.i.forEach(([t,a])=>L.push({k:'cmd',t,s:g.l,a,x:norm(t+' '+g.l)})))}catch(e){}
@@ -2940,6 +3224,7 @@ ACT.offDel=async id=>{
     try{(state.proformas||[]).forEach(p=>{const pn=p.partyId?partyName(p.partyId):'';
       L.push({k:'pf',t:`${p.no||''}${pn?' · '+pn:''}`,s:`${p.subject||'فاتورة مبدئية'} · ${p.date||''}`,a:'pfview:'+p.id,x:norm([p.no,pn,p.subject,p.date].join(' '))})})}catch(e){}
     try{if(permOK('offers'))(state.offers||[]).forEach(o=>L.push({k:'off',t:`${o.no||'مسودة'} · ${o.cname||''}`,s:`${o.subject||''} · ${o.date||''}`,a:'offView:'+o.id,x:norm([o.no,o.cname,o.subject,o.date,(o.labs||[]).map(l=>l.name).join(' ')].join(' '))}))}catch(e){}
+    try{if(seeAll()){(state.contracts||[]).forEach(c=>L.push({k:'ct',t:`${c.no||''} · ${c.cname||''}`,s:`${c.title||''}`,a:'ctEdit:'+c.id,x:norm([c.no,c.cname,c.title,c.offerNo].join(' '))}));(state.guarantees||[]).forEach(g=>L.push({k:'gu',t:`${g.no||''} · ${g.benef||''}`,s:`${g.type||''} · ينتهي ${g.expiry||'—'}`,a:'guEdit:'+g.id,x:norm([g.no,g.benef,g.project,g.bank,g.ref,g.type].join(' '))}))}}catch(e){}
     try{if(seeAll())(state.items||[]).forEach(i=>L.push({k:'item',t:i.name,s:[i.code,i.cat].filter(Boolean).join(' · '),a:'item:'+i.id,x:norm([i.name,i.code,i.cat].join(' '))}))}catch(e){}
     try{if(isMgr())(state.employees||[]).forEach(e=>L.push({k:'emp',t:e.name,s:e.job||'موظف',a:'emp:'+e.id,x:norm(e.name+' '+(e.job||''))}))}catch(e){}
     IDX=L;
